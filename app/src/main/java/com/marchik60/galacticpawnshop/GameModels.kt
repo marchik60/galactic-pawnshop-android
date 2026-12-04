@@ -1,56 +1,116 @@
 package com.marchik60.galacticpawnshop
 
+import android.content.Context
 import kotlin.random.Random
 
 enum class GamePhase {
-    ARRIVAL,    // Осмотр предмета и оценка
-    WORKBENCH,  // Ремонт и очистка от космической пыли
-    BARGAIN,    // Торги с клиентом
-    RESULT      // Итог сделки
+    ARRIVAL,      // Осмотр предмета и оценка
+    WORKBENCH,    // Этап 1 ремонта: очистка от космической пыли
+    SOLDERING,    // Этап 2 ремонта: пайка микросхемы
+    BARGAIN,      // Торги с клиентом
+    RESULT        // Итог сделки
+}
+
+enum class ArtifactType {
+    TOASTER,
+    HELMET,
+    SMARTPHONE,
+    WARP_CORE
+}
+
+enum class SpeciesType {
+    SMUGGLER,     // Гуманоид-контрабандист
+    ROBOT,        // Робот
+    PIRATE,       // Циклоп-пират
+    COLLECTOR     // Инопланетянка с антеннами
 }
 
 data class Artifact(
+    val type: ArtifactType,
     val name: String,
     val description: String,
-    val baseValue: Int,        // Базовая цена чистого предмета
-    val rarityMultiplier: Float
+    val baseValue: Int,
+    val rarityMultiplier: Float,
+    val needsSoldering: Boolean
 )
 
 data class Customer(
     val name: String,
-    val species: String,
+    val speciesName: String,
+    val speciesType: SpeciesType,
     val artifact: Artifact,
-    val initialOffer: Int,     // Сколько просит клиент на старте
-    val maxBudget: Int,        // Максимум, за который удастся продать после ремонта
-    val patience: Int = 3      // Попытки торга
+    val initialOffer: Int,
+    val maxBudget: Int,
+    val patience: Int = 3
 )
 
 object GameGenerator {
     private val artifacts = listOf(
-        Artifact("Плазменный тостер 2099", "Поджаривает хлеб антиматерией. Весь в саже.", 120, 1.5f),
-        Artifact("Шлем космодесантника", "Треснутый визор и слой лунной пыли.", 250, 1.8f),
-        Artifact("Древний iPhone 15", "Доисторический артефакт с Земли.", 400, 2.2f),
-        Artifact("Ядро варп-двигателя", "Фонит, но после полировки сойдет за лампу.", 300, 1.7f)
+        Artifact(
+            ArtifactType.TOASTER,
+            "Плазменный тостер 2099",
+            "Поджаривает хлеб антиматерией. Весь в саже и искрит.",
+            140, 1.6f, needsSoldering = true
+        ),
+        Artifact(
+            ArtifactType.HELMET,
+            "Шлем космодесантника",
+            "Поцарапанный визор и толстый слой лунной пыли.",
+            260, 1.8f, needsSoldering = false
+        ),
+        Artifact(
+            ArtifactType.SMARTPHONE,
+            "Древний iPhone 15",
+            "Доисторический артефакт с Земли. Отошел шлейф батареи.",
+            420, 2.2f, needsSoldering = true
+        ),
+        Artifact(
+            ArtifactType.WARP_CORE,
+            "Ядро варп-двигателя",
+            "Нестабильный контур и космический налёт.",
+            340, 1.9f, needsSoldering = true
+        )
     )
 
     private val customers = listOf(
-        "Зорг" to "Контрабандист с Татуина",
-        "Кси-9" to "Робот-уборщик",
-        "Капитан Векс" to "Космический пират",
-        "Лунара" to "Коллекционер древностей"
+        Triple("Зорг", "Контрабандист с Татуина", SpeciesType.SMUGGLER),
+        Triple("Кси-9", "Робот-уборщик", SpeciesType.ROBOT),
+        Triple("Капитан Векс", "Космический пират", SpeciesType.PIRATE),
+        Triple("Лунара", "Коллекционер древностей", SpeciesType.COLLECTOR)
     )
 
     fun nextCustomer(): Customer {
-        val (name, species) = customers.random()
+        val (name, speciesName, speciesType) = customers.random()
         val item = artifacts.random()
-        val buyPrice = (item.baseValue * Random.nextDouble(0.5, 0.8)).toInt()
+        val buyPrice = (item.baseValue * Random.nextDouble(0.5, 0.75)).toInt()
         val maxSellPrice = (item.baseValue * item.rarityMultiplier).toInt()
         return Customer(
             name = name,
-            species = species,
+            speciesName = speciesName,
+            speciesType = speciesType,
             artifact = item,
             initialOffer = buyPrice,
             maxBudget = maxSellPrice
         )
     }
+}
+
+class GameStorage(context: Context) {
+    private val prefs = context.getSharedPreferences("galactic_pawnshop_prefs", Context.MODE_PRIVATE)
+
+    var credits: Int
+        get() = prefs.getInt("credits", 500)
+        set(value) = prefs.edit().putInt("credits", value).apply()
+
+    var crystals: Int
+        get() = prefs.getInt("crystals", 5)
+        set(value) = prefs.edit().putInt("crystals", value).apply()
+
+    var brushLevel: Int
+        get() = prefs.getInt("brush_level", 1)
+        set(value) = prefs.edit().putInt("brush_level", value).apply()
+
+    var autoScannerUnlocked: Boolean
+        get() = prefs.getBoolean("auto_scanner", false)
+        set(value) = prefs.edit().putBoolean("auto_scanner", value).apply()
 }
