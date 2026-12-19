@@ -1,8 +1,12 @@
 package com.marchik60.galacticpawnshop
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -12,220 +16,382 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.random.Random
+
+data class DebrisParticle(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var alpha: Float,
+    val color: Color,
+    val radius: Float
+)
 
 @Composable
-fun DustCleaningWorkbench(
-    artifact: Artifact,
-    brushRadius: Float,
-    onCleanlinessChanged: (Float) -> Unit
+fun RealisticWorkbenchStage(
+    item: RepairItemInstance,
+    locationId: LocationId,
+    activeTool: ToolSpec,
+    toolBroken: Boolean,
+    onProgressStep: (Float) -> Unit,
+    onStageComplete: () -> Unit
 ) {
-    val gridCols = 18
-    val gridRows = 18
-    val totalCells = gridCols * gridRows
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val artResId = remember(item.artifact.drawableName) {
+        context.resources.getIdentifier(item.artifact.drawableName, "drawable", context.packageName)
+    }
 
-    val dustGrid = remember(artifact) {
-        mutableStateListOf<Boolean>().apply {
-            repeat(totalCells) { add(true) }
+    val gridSize = 14
+    val totalCells = gridSize * gridSize
+    val dirtMask = remember(item.uid, item.activeDamage) {
+        mutableStateListOf<Boolean>().apply { repeat(totalCells) { add(true) } }
+    }
+
+    val particles = remember { mutableStateListOf<DebrisParticle>() }
+    var tick by remember { mutableIntStateOf(0) }
+
+    // Анимация полёта частиц пыли/искр/льда
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos {
+                if (particles.isNotEmpty()) {
+                    val iter = particles.listIterator()
+                    while (iter.hasNext()) {
+                        val p = iter.next()
+                        p.x += p.vx
+                        p.y += p.vy
+                        p.vy += 0.35f // гравитация крошек
+                        p.alpha -= 0.04f
+                        if (p.alpha <= 0f) iter.remove()
+                    }
+                    tick++
+                }
+            }
         }
     }
 
-    val cleanedCount = dustGrid.count { !it }
-    val cleanliness = (cleanedCount.toFloat() / totalCells).coerceIn(0f, 1f)
+    val clearedRatio = dirtMask.count { !it }.toFloat() / totalCells
 
-    LaunchedEffect(cleanliness) {
-        onCleanlinessChanged(cleanliness)
+    LaunchedEffect(clearedRatio) {
+        if (clearedRatio >= 0.88f && !item.isCompleted) {
+            onStageComplete()
+        }
+    }
+
+    val isCorrectTool = activeTool.damageType == item.activeDamage || activeTool.level == 0
+    val brushRadius = when {
+        toolBroken -> 14f
+        !isCorrectTool -> 22f
+        activeTool.level == 0 -> 38f
+        activeTool.level == 1 -> 52f
+        activeTool.level == 2 -> 72f
+        else -> 95f
+    }
+
+    val particleColor = when (item.activeDamage) {
+        DamageType.DUST -> when (locationId) {
+            LocationId.SEA -> Color(0xFF2E7D32)    // водоросли и ил
+            LocationId.WINTER -> Color(0xFFE0F7FA) // снежная крошка
+            else -> Color(0xFF8D6E63)              // космическая пыль
+        }
+        DamageType.RUST -> if (locationId == LocationId.WINTER) Color(0xFF80DEEA) else Color(0xFFD84315)
+        DamageType.WIRING -> Color(0xFFFFAB00)     // искры пайки
+        DamageType.CRACK -> Color(0xFF00E5FF)      // сварочная дуга
+        DamageType.CALIB -> Color(0xFFE040FB)      // рунические искры
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(280.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF141926))
-            .pointerInput(artifact, brushRadius) {
+            .height(275.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF0E131F).copy(alpha = 0.88f))
+            .border(1.5.dp, Color(0xFF26324D), RoundedCornerShape(18.dp))
+            .pointerInput(item.uid, item.activeDamage, activeTool.id, toolBroken) {
                 detectDragGestures { change, _ ->
                     change.consume()
-                    val touchPos = change.position
-                    val cellW = size.width.toFloat() / gridCols
-                    val cellH = size.height.toFloat() / gridRows
-                    var erasedAny = false
+                    val pos = change.position
+                    val cellW = size.width.toFloat() / gridSize
+                    val cellH = size.height.toFloat() / gridSize
+                    var hit = false
 
-                    for (row in 0 until gridRows) {
-                        for (col in 0 until gridCols) {
-                            val idx = row * gridCols + col
-                            if (dustGrid[idx]) {
-                                val cellCenter = Offset(
-                                    x = (col + 0.5f) * cellW,
-                                    y = (row + 0.5f) * cellH
-                                )
-                                if (hypot(touchPos.x - cellCenter.x, touchPos.y - cellCenter.y) <= brushRadius) {
-                                    dustGrid[idx] = false
-                                    erasedAny = true
+                    for (r in 0 until gridSize) {
+                        for (c in 0 until gridSize) {
+                            val idx = r * gridSize + c
+                            if (dirtMask[idx]) {
+                                val cx = (c + 0.5f) * cellW
+                                val cy = (r + 0.5f) * cellH
+                                if (hypot(pos.x - cx, pos.y - cy) <= brushRadius) {
+                                    dirtMask[idx] = false
+                                    hit = true
                                 }
                             }
                         }
                     }
-                    if (erasedAny) {
+
+                    if (hit) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onProgressStep(if (isCorrectTool) activeTool.speedMultiplier else 0.3f)
+                        repeat(4) {
+                            particles.add(
+                                DebrisParticle(
+                                    x = pos.x + Random.nextFloat() * 20f - 10f,
+                                    y = pos.y + Random.nextFloat() * 20f - 10f,
+                                    vx = Random.nextFloat() * 8f - 4f,
+                                    vy = Random.nextFloat() * -6f - 1f,
+                                    alpha = 1f,
+                                    color = particleColor,
+                                    radius = Random.nextFloat() * 4f + 2.5f
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            .pointerInput(item.uid, item.activeDamage, activeTool.id) {
+                detectTapGestures { pos ->
+                    // Быстрый тап для точечной пайки / скрутки изолентой
+                    val cellW = size.width.toFloat() / gridSize
+                    val cellH = size.height.toFloat() / gridSize
+                    for (r in 0 until gridSize) {
+                        for (c in 0 until gridSize) {
+                            val idx = r * gridSize + c
+                            if (dirtMask[idx]) {
+                                val cx = (c + 0.5f) * cellW
+                                val cy = (r + 0.5f) * cellH
+                                if (hypot(pos.x - cx, pos.y - cy) <= brushRadius * 1.25f) {
+                                    dirtMask[idx] = false
+                                }
+                            }
+                        }
+                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onProgressStep(1.2f)
+                    repeat(7) {
+                        particles.add(
+                            DebrisParticle(
+                                x = pos.x,
+                                y = pos.y,
+                                vx = Random.nextFloat() * 10f - 5f,
+                                vy = Random.nextFloat() * -8f - 2f,
+                                alpha = 1f,
+                                color = particleColor,
+                                radius = Random.nextFloat() * 4.5f + 2f
+                            )
+                        )
                     }
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        // Слой 1: Сам 2D-артефакт
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ArtifactVisual(type = artifact.type, modifier = Modifier.size(170.dp))
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = artifact.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        // 1. Базовый чистый спрайт артефакта
+        if (artResId != 0) {
+            Image(
+                painter = painterResource(id = artResId),
+                contentDescription = item.artifact.name,
+                modifier = Modifier.size(205.dp),
+                contentScale = ContentScale.Fit
+            )
         }
 
-        // Слой 2: Космическая пыль и сажа
+        // 2. Реалистичный слой загрязнений, коррозии, нагара и торчащих проводов
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val cellW = size.width / gridCols
-            val cellH = size.height / gridRows
+            val cellW = size.width / gridSize
+            val cellH = size.height / gridSize
+            val cx = size.width / 2f
+            val cy = size.height / 2f
 
-            for (row in 0 until gridRows) {
-                for (col in 0 until gridCols) {
-                    if (dustGrid[row * gridCols + col]) {
-                        val shade = if ((row + col) % 2 == 0) Color(0xFF4E4039) else Color(0xFF5D4C43)
-                        drawRect(
-                            color = shade.copy(alpha = 0.94f),
-                            topLeft = Offset(col * cellW, row * cellH),
-                            size = Size(cellW + 1.5f, cellH + 1.5f)
-                        )
+            for (r in 0 until gridSize) {
+                for (c in 0 until gridSize) {
+                    if (dirtMask[r * gridSize + c]) {
+                        val left = c * cellW
+                        val top = r * cellH
+                        val distFromCenter = hypot(left + cellW / 2f - cx, top + cellH / 2f - cy)
+                        if (distFromCenter < size.minDimension * 0.43f) {
+                            when (item.activeDamage) {
+                                DamageType.DUST -> {
+                                    val baseColor = when (locationId) {
+                                        LocationId.SEA -> if ((r + c) % 2 == 0) Color(0xCC1B4332) else Color(0xBB2D6A4F)
+                                        LocationId.WINTER -> if ((r + c) % 2 == 0) Color(0xDCE0F7FA) else Color(0xCCB2EBF2)
+                                        else -> if ((r + c) % 2 == 0) Color(0xCC4E342E) else Color(0xBB6D4C41)
+                                    }
+                                    drawRoundRect(
+                                        color = baseColor,
+                                        topLeft = Offset(left, top),
+                                        size = Size(cellW + 2f, cellH + 2f)
+                                    )
+                                }
+                                DamageType.RUST -> {
+                                    val rustColor = if (locationId == LocationId.WINTER) Color(0xCC4DD0E1) else Color(0xCCBF360C)
+                                    drawCircle(
+                                        color = rustColor,
+                                        radius = cellW * 0.62f,
+                                        center = Offset(left + cellW / 2f, top + cellH / 2f)
+                                    )
+                                }
+                                DamageType.WIRING -> {
+                                    // Чёрное пятно гари + оборванные медные/красные проводки
+                                    drawCircle(
+                                        color = Color(0xDD121212),
+                                        radius = cellW * 0.65f,
+                                        center = Offset(left + cellW / 2f, top + cellH / 2f)
+                                    )
+                                    if ((r + c) % 3 == 0) {
+                                        drawLine(
+                                            color = if (r % 2 == 0) Color(0xFFFF5252) else Color(0xFFFFB300),
+                                            start = Offset(left + 4f, top + 4f),
+                                            end = Offset(left + cellW - 2f, top + cellH - 4f),
+                                            strokeWidth = 3.5f,
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                }
+                                DamageType.CRACK -> {
+                                    drawLine(
+                                        color = Color(0xEE1A1A1A),
+                                        start = Offset(left, top),
+                                        end = Offset(left + cellW, top + cellH),
+                                        strokeWidth = 5f
+                                    )
+                                    drawLine(
+                                        color = Color(0x9900E5FF),
+                                        start = Offset(left + 2f, top),
+                                        end = Offset(left + cellW, top + cellH - 2f),
+                                        strokeWidth = 2f
+                                    )
+                                }
+                                DamageType.CALIB -> {
+                                    drawCircle(
+                                        color = Color(0x99AA00FF),
+                                        radius = cellW * 0.45f,
+                                        center = Offset(left + cellW / 2f, top + cellH / 2f),
+                                        style = Stroke(width = 3f)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
+
+            // Если использовалась халтура на проводах — рисуем виток синей изоленты поверх!
+            if (item.usedHackJob && clearedRatio > 0.45f) {
+                drawRect(
+                    color = Color(0xFF1565C0),
+                    topLeft = Offset(cx - 26f, cy - 10f),
+                    size = Size(52f, 20f)
+                )
+                drawRect(
+                    color = Color(0xFF42A5F5),
+                    topLeft = Offset(cx - 26f, cy - 4f),
+                    size = Size(52f, 5f)
+                )
+            }
+
+            // 3. Отрисовка разлетающихся частиц (пыль, искры, льдинки)
+            @Suppress("UNUSED_EXPRESSION")
+            tick
+            particles.forEach { p ->
+                drawCircle(
+                    color = p.color.copy(alpha = p.alpha.coerceIn(0f, 1f)),
+                    radius = p.radius,
+                    center = Offset(p.x, p.y)
+                )
+            }
+        }
+
+        // Подсказка по текущей стадии сверху верстака
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(8.dp)
+                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            val pct = (clearedRatio * 100 / 0.88f).toInt().coerceIn(0, 100)
+            Text(
+                text = "${item.activeDamage.title}: $pct%",
+                color = if (isCorrectTool) Color(0xFF69F0AE) else Color(0xFFFFAB40),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
 
-data class WirePair(
-    val id: Int,
-    val color: Color,
-    val startNorm: Offset,
-    val endNorm: Offset
-)
-
 @Composable
-fun SolderingWorkbench(
-    onAllConnected: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val pairs = remember {
-        listOf(
-            WirePair(0, Color(0xFFFF5252), Offset(0.18f, 0.22f), Offset(0.82f, 0.78f)),
-            WirePair(1, Color(0xFF00E5FF), Offset(0.18f, 0.50f), Offset(0.82f, 0.22f)),
-            WirePair(2, Color(0xFF69F0AE), Offset(0.18f, 0.78f), Offset(0.82f, 0.50f))
-        )
-    }
+fun AmbientLocationOverlay(locationId: LocationId, isAnimatedBg: Boolean) {
+    val infiniteTransition = rememberInfiniteTransition(label = "weather")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "phase"
+    )
 
-    val connectedIds = remember { mutableStateListOf<Int>() }
-    val activePaths = remember { mutableStateMapOf<Int, List<Offset>>() }
-    var draggingPairId by remember { mutableStateOf<Int?>(null) }
+    val particleCount = if (isAnimatedBg) 34 else 14
 
-    LaunchedEffect(connectedIds.size) {
-        if (connectedIds.size == pairs.size) {
-            onAllConnected()
-        }
-    }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        for (i in 0 until particleCount) {
+            val seedX = ((i * 73) % 100) / 100f
+            val seedSpeed = 0.6f + ((i * 19) % 10) / 10f
+            val progress = (phase * seedSpeed + (i * 0.13f)) % 1f
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(280.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF0D2818)) // Цвет текстолита микросхемы
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { startOffset ->
-                        val w = size.width.toFloat()
-                        val h = size.height.toFloat()
-                        for (pair in pairs) {
-                            if (pair.id !in connectedIds) {
-                                val p1 = Offset(pair.startNorm.x * w, pair.startNorm.y * h)
-                                if (hypot(startOffset.x - p1.x, startOffset.y - p1.y) <= 65f) {
-                                    draggingPairId = pair.id
-                                    activePaths[pair.id] = listOf(p1)
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    break
-                                }
-                            }
-                        }
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val id = draggingPairId ?: return@detectDragGestures
-                        val pair = pairs.first { it.id == id }
-                        val w = size.width.toFloat()
-                        val h = size.height.toFloat()
-                        val pos = change.position
-
-                        val currentList = activePaths[id].orEmpty()
-                        activePaths[id] = currentList + pos
-
-                        val target = Offset(pair.endNorm.x * w, pair.endNorm.y * h)
-                        if (hypot(pos.x - target.x, pos.y - target.y) <= 55f) {
-                            activePaths[id] = currentList + target
-                            connectedIds.add(id)
-                            draggingPairId = null
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                    },
-                    onDragEnd = {
-                        val id = draggingPairId
-                        if (id != null && id !in connectedIds) {
-                            activePaths.remove(id)
-                        }
-                        draggingPairId = null
-                    }
-                )
-            }
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // Декоративная сетка печатной платы
-            for (i in 1..6) {
-                drawLine(Color(0xFF1B4332), Offset(w * i / 7f, 0f), Offset(w * i / 7f, h), strokeWidth = 2f)
-                drawLine(Color(0xFF1B4332), Offset(0f, h * i / 7f), Offset(w, h * i / 7f), strokeWidth = 2f)
-            }
-
-            // Нарисованные игроком дорожки припоя
-            activePaths.forEach { (id, points) ->
-                val color = pairs.first { it.id == id }.color
-                if (points.size > 1) {
-                    val path = Path().apply {
-                        moveTo(points.first().x, points.first().y)
-                        points.drop(1).forEach { lineTo(it.x, it.y) }
-                    }
-                    drawPath(path, color = color, style = Stroke(width = 12f, cap = StrokeCap.Round))
+            when (locationId) {
+                LocationId.WINTER -> {
+                    // Снежинки падают сверху вниз с лёгким покачиванием
+                    val x = w * seedX + sin(progress * 6.28f + i) * 24f
+                    val y = h * progress
+                    drawCircle(
+                        color = Color.White.copy(alpha = if (isAnimatedBg) 0.75f else 0.4f),
+                        radius = (i % 3 + 2).toFloat(),
+                        center = Offset(x, y)
+                    )
                 }
-            }
-
-            // Контактные площадки
-            pairs.forEach { pair ->
-                val p1 = Offset(pair.startNorm.x * w, pair.startNorm.y * h)
-                val p2 = Offset(pair.endNorm.x * w, pair.endNorm.y * h)
-
-                drawCircle(Color(0xFFB0BEC5), radius = 26f, center = p1)
-                drawCircle(pair.color, radius = 18f, center = p1)
-
-                drawCircle(Color(0xFFB0BEC5), radius = 26f, center = p2)
-                drawCircle(pair.color, radius = 18f, center = p2)
+                LocationId.SEA -> {
+                    // Пузырьки воздуха поднимаются снизу вверх
+                    val x = w * seedX + cos(progress * 6.28f + i) * 18f
+                    val y = h * (1f - progress)
+                    drawCircle(
+                        color = Color(0xFF80DEEA).copy(alpha = if (isAnimatedBg) 0.55f else 0.25f),
+                        radius = (i % 4 + 2).toFloat(),
+                        center = Offset(x, y),
+                        style = Stroke(width = 1.5f)
+                    )
+                }
+                LocationId.SPACE -> {
+                    // Звёздная пыль и неоновые искры
+                    val x = w * seedX
+                    val y = h * progress
+                    drawCircle(
+                        color = (if (i % 2 == 0) Color(0xFF00E5FF) else Color(0xFFE040FB))
+                            .copy(alpha = if (isAnimatedBg) 0.65f else 0.3f),
+                        radius = (i % 2 + 1.5f),
+                        center = Offset(x, y)
+                    )
+                }
+                else -> {}
             }
         }
     }
