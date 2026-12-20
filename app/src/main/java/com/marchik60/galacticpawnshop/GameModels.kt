@@ -5,12 +5,48 @@ import androidx.compose.runtime.Immutable
 
 enum class LocationId { SPACE, SEA, WINTER, MAGIC, TIME }
 
-enum class DamageType(val title: String, val hackName: String, val hackIcon: String) {
-    DUST("Пыль / Ил / Снег", "Вытереть рукавом", "tool_clean_1"),
-    RUST("Ржавчина / Наледь", "Поскрести монеткой", "tool_rust_1"),
-    WIRING("Сгоревшая плата / Провода", "Скрутка на синюю изоленту", "tool_hack_tape"),
-    CRACK("Трещина корпуса", "Залепить жвачкой", "tool_weld_1"),
-    CALIB("Сбой калибровки / Рун", "Постучать по корпусу", "tool_calib_1")
+enum class DamageType(val categoryTitle: String, val hackIcon: String) {
+    DUST("Очистка и пыль", "tool_clean_1"),
+    RUST("Ржавчина и налёт", "tool_rust_1"),
+    WIRING("Пайка и электроника", "tool_hack_tape"),
+    CRACK("Сварка и трещины", "tool_weld_1"),
+    CALIB("Калибровка и оптика", "tool_calib_1");
+
+    fun getLocalizedDamageTitle(loc: LocationId): String = when (this) {
+        DUST -> when (loc) {
+            LocationId.SPACE -> "Космическая пыль и копоть"
+            LocationId.SEA -> "Морской ил и тина"
+            LocationId.WINTER -> "Снег и изморозь"
+            else -> "Магическая пыль"
+        }
+        RUST -> when (loc) {
+            LocationId.SPACE -> "Окисление обшивки"
+            LocationId.SEA -> "Ржавчина и ракушки"
+            LocationId.WINTER -> "Корка льда"
+            else -> "Коррозия"
+        }
+        WIRING -> when (loc) {
+            LocationId.SPACE -> "Сгоревшая плата / Провода"
+            LocationId.SEA -> "Замкнутые контакты"
+            LocationId.WINTER -> "Обрыв гирлянды / Схемы"
+            else -> "Разрыв контура"
+        }
+        CRACK -> "Трещина корпуса"
+        CALIB -> when (loc) {
+            LocationId.SPACE -> "Сбой квантовой калибровки"
+            LocationId.SEA -> "Сбитый компас / Оптика"
+            LocationId.WINTER -> "Сбой часового механизма"
+            else -> "Сбой рун"
+        }
+    }
+
+    fun getLocalizedHackName(loc: LocationId): String = when (this) {
+        DUST -> if (loc == LocationId.WINTER) "Смахнуть варежкой" else "Вытереть рукавом"
+        RUST -> "Поскрести монеткой"
+        WIRING -> "Синяя изолента"
+        CRACK -> "Залепить жвачкой"
+        CALIB -> "Постучать по корпусу"
+    }
 }
 
 enum class ItemRarity(val title: String, val colorHex: Long) {
@@ -24,14 +60,14 @@ data class ToolSpec(
     val id: String,
     val name: String,
     val damageType: DamageType,
-    val level: Int, // 0 = халтура, 1 = базовый, 2 = мастер, 3 = профи
+    val level: Int,
     val drawableName: String,
     val costCredits: Int,
     val costCrystals: Int,
     val maxDurability: Int,
     val speedMultiplier: Float,
-    val brokenLabel: String,      // Например: "ПОРВАНА", "ЗАТУПИЛАСЬ", "ПЕРЕГОРЕЛ"
-    val fixActionLabel: String,   // Например: "Зашить дырку", "Заточить", "Заменить жало"
+    val brokenLabel: String,
+    val fixActionLabel: String,
     val description: String
 )
 
@@ -106,15 +142,22 @@ data class HallVisitor(
     val uid: String,
     val type: VisitorType,
     val client: ClientSpec,
-    // Для клиента на ремонт:
     val repairItem: RepairItemInstance? = null,
     val minBudget: Int = 0,
     val maxBudget: Int = 0,
     var orderAccepted: Boolean = false,
-    // Для покупателя с интернет-магазина:
     val targetListingUid: String? = null,
     val targetItemName: String? = null,
     val buyerOfferPrice: Int = 0
+)
+
+data class LeaderboardEntry(
+    val rank: Int,
+    val name: String,
+    val level: Int,
+    val restored: Int,
+    val deals: Int,
+    val isPlayer: Boolean = false
 )
 
 data class GameStatistics(
@@ -129,7 +172,7 @@ data class GameStatistics(
 )
 
 class GamePrefsStorage(context: Context) {
-    private val prefs = context.getSharedPreferences("galactic_pawnshop_v4", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("galactic_pawnshop_v5", Context.MODE_PRIVATE)
 
     var credits: Int
         get() = prefs.getInt("credits", 1200)
