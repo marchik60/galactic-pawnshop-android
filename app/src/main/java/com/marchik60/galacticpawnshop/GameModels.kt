@@ -5,12 +5,16 @@ import androidx.compose.runtime.Immutable
 
 enum class LocationId { SPACE, SEA, WINTER, MAGIC, TIME }
 
-enum class DamageType(val categoryTitle: String, val hackIcon: String) {
-    DUST("Очистка и пыль", "tool_clean_1"),
-    RUST("Ржавчина и налёт", "tool_rust_1"),
-    WIRING("Пайка и электроника", "tool_hack_tape"),
-    CRACK("Сварка и трещины", "tool_weld_1"),
-    CALIB("Калибровка и оптика", "tool_calib_1");
+enum class DamageType(
+    val shortTabTitle: String,
+    val categoryTitle: String,
+    val hackIcon: String
+) {
+    DUST("Пыль", "Очистка и пыль", "tool_hack_sleeve"),
+    RUST("Ржавчина", "Ржавчина и налёт", "tool_hack_coin"),
+    WIRING("Пайка", "Пайка и электроника", "tool_hack_tape"),
+    CRACK("Сварка", "Сварка и трещины", "tool_hack_gum"),
+    CALIB("Оптика", "Калибровка и оптика", "tool_hack_hand");
 
     fun getLocalizedDamageTitle(loc: LocationId): String = when (this) {
         DUST -> when (loc) {
@@ -45,7 +49,7 @@ enum class DamageType(val categoryTitle: String, val hackIcon: String) {
         RUST -> "Поскрести монеткой"
         WIRING -> "Синяя изолента"
         CRACK -> "Залепить жвачкой"
-        CALIB -> "Постучать по корпусу"
+        CALIB -> "Постучать рукой"
     }
 }
 
@@ -68,7 +72,8 @@ data class ToolSpec(
     val speedMultiplier: Float,
     val brokenLabel: String,
     val fixActionLabel: String,
-    val description: String
+    val description: String,
+    val isUnbreakable: Boolean = false
 )
 
 data class OwnedToolState(
@@ -172,7 +177,7 @@ data class GameStatistics(
 )
 
 class GamePrefsStorage(context: Context) {
-    private val prefs = context.getSharedPreferences("galactic_pawnshop_v5", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("galactic_pawnshop_v6", Context.MODE_PRIVATE)
 
     var credits: Int
         get() = prefs.getInt("credits", 1200)
