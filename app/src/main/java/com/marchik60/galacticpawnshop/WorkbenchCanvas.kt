@@ -120,7 +120,7 @@ fun RealisticWorkbenchStage(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(255.dp)
+            .height(235.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(Color(0xFF0E131F).copy(alpha = 0.88f))
             .border(1.5.dp, Color(0xFF26324D), RoundedCornerShape(18.dp))
@@ -206,7 +206,7 @@ fun RealisticWorkbenchStage(
             Image(
                 painter = painterResource(id = artResId),
                 contentDescription = item.artifact.name,
-                modifier = Modifier.size(195.dp),
+                modifier = Modifier.size(180.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -305,18 +305,17 @@ fun RealisticWorkbenchStage(
             }
         }
 
-        // Верхняя плашка этапа
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(8.dp)
-                .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
+                .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             val pct = (clearedRatio * 100 / 0.88f).toInt().coerceIn(0, 100)
             Text(
-                text = if (toolBroken) "⚠️ Инструмент вышел из строя! Почините или выберите другой"
-                else "${item.activeDamage.title}: $pct%",
+                text = if (toolBroken) "⚠️ Инструмент сломан! Нажмите на него ниже для починки"
+                else "${item.activeDamage.getLocalizedDamageTitle(locationId)}: $pct%",
                 color = if (toolBroken) Color(0xFFFF5252) else Color(0xFF69F0AE),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -325,9 +324,6 @@ fun RealisticWorkbenchStage(
     }
 }
 
-/**
- * Мини-игра починки самого инструмента (штопка дырки на тряпке, заточка щётки, замена жала паяльника и т.д.)
- */
 @Composable
 fun ToolRepairMiniGameModal(
     tool: OwnedToolState,
@@ -341,7 +337,6 @@ fun ToolRepairMiniGameModal(
         context.resources.getIdentifier(tool.spec.drawableName, "drawable", context.packageName)
     }
 
-    // 6 точек стежков / заточки / калибровки, которые нужно прошить или провести пальцем
     val stitchedPoints = remember { mutableStateListOf<Int>() }
     val totalPoints = 6
 
@@ -373,7 +368,7 @@ fun ToolRepairMiniGameModal(
                 fontSize = 15.sp
             )
             Text(
-                text = "Проведите или нажмите по всем 6 точкам разрыва/износа, чтобы восстановить инструмент!",
+                text = "Проведите пальцем по всем 6 точкам разрыва/износа, чтобы восстановить инструмент!",
                 color = Color.LightGray,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center
@@ -382,7 +377,7 @@ fun ToolRepairMiniGameModal(
 
             Box(
                 modifier = Modifier
-                    .size(220.dp)
+                    .size(210.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF0B101C))
                     .pointerInput(Unit) {
@@ -424,7 +419,7 @@ fun ToolRepairMiniGameModal(
                     Image(
                         painter = painterResource(id = toolRes),
                         contentDescription = null,
-                        modifier = Modifier.size(140.dp),
+                        modifier = Modifier.size(135.dp),
                         alpha = 0.85f
                     )
                 }
@@ -432,7 +427,6 @@ fun ToolRepairMiniGameModal(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    // Линия разрыва / дефекта посередине
                     drawLine(
                         color = Color(0xFFFF5252),
                         start = Offset(w * 0.5f, h * 0.16f),
@@ -441,7 +435,6 @@ fun ToolRepairMiniGameModal(
                         cap = StrokeCap.Round
                     )
 
-                    // Стежки / точки ремонта
                     for (i in 0 until totalPoints) {
                         val px = w * (0.25f + (i % 2) * 0.5f)
                         val py = h * (0.22f + (i / 2) * 0.28f)
