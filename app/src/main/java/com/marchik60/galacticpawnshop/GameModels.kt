@@ -5,12 +5,12 @@ import androidx.compose.runtime.Immutable
 
 enum class LocationId { SPACE, SEA, WINTER, MAGIC, TIME }
 
-enum class DamageType(val title: String, val hackName: String) {
-    DUST("Пыль / Ил / Снег", "Вытереть рукавом"),
-    RUST("Ржавчина / Наледь", "Поскрести монеткой"),
-    WIRING("Сгоревшая плата / Провода", "Скрутка на синюю изоленту"),
-    CRACK("Трещина корпуса", "Залепить жвачкой"),
-    CALIB("Сбой калибровки / Рун", "Постучать по корпусу")
+enum class DamageType(val title: String, val hackName: String, val hackIcon: String) {
+    DUST("Пыль / Ил / Снег", "Вытереть рукавом", "tool_clean_1"),
+    RUST("Ржавчина / Наледь", "Поскрести монеткой", "tool_rust_1"),
+    WIRING("Сгоревшая плата / Провода", "Скрутка на синюю изоленту", "tool_hack_tape"),
+    CRACK("Трещина корпуса", "Залепить жвачкой", "tool_weld_1"),
+    CALIB("Сбой калибровки / Рун", "Постучать по корпусу", "tool_calib_1")
 }
 
 enum class ItemRarity(val title: String, val colorHex: Long) {
@@ -30,6 +30,8 @@ data class ToolSpec(
     val costCrystals: Int,
     val maxDurability: Int,
     val speedMultiplier: Float,
+    val brokenLabel: String,      // Например: "ПОРВАНА", "ЗАТУПИЛАСЬ", "ПЕРЕГОРЕЛ"
+    val fixActionLabel: String,   // Например: "Зашить дырку", "Заточить", "Заменить жало"
     val description: String
 )
 
@@ -77,7 +79,7 @@ data class ClientSpec(
     val title: String,
     val locationId: LocationId,
     val drawableName: String,
-    val trait: String // "Щедрый", "Скупой", "Честный", "Подозрительный"
+    val trait: String
 )
 
 data class RepairItemInstance(
@@ -88,24 +90,31 @@ data class RepairItemInstance(
     var secondaryPending: DamageType?,
     var usedHackJob: Boolean = false,
     var isCompleted: Boolean = false,
-    val source: String = "Клиент" // "Клиент", "Свалка", "Подарок"
-)
-
-data class ActiveOrder(
-    val client: ClientSpec,
-    val item: RepairItemInstance,
-    val minBudget: Int,
-    val maxBudget: Int,
-    var patience: Int = 3
+    val source: String = "Клиент"
 )
 
 data class ShopListing(
     val uid: String,
     val item: RepairItemInstance,
     val customTitle: String,
-    val askPrice: Int,
-    var buyer: ClientSpec? = null,
-    var buyerOffer: Int? = null
+    val askPrice: Int
+)
+
+enum class VisitorType { REPAIR_ORDER, SHOP_BUYER }
+
+data class HallVisitor(
+    val uid: String,
+    val type: VisitorType,
+    val client: ClientSpec,
+    // Для клиента на ремонт:
+    val repairItem: RepairItemInstance? = null,
+    val minBudget: Int = 0,
+    val maxBudget: Int = 0,
+    var orderAccepted: Boolean = false,
+    // Для покупателя с интернет-магазина:
+    val targetListingUid: String? = null,
+    val targetItemName: String? = null,
+    val buyerOfferPrice: Int = 0
 )
 
 data class GameStatistics(
@@ -120,7 +129,7 @@ data class GameStatistics(
 )
 
 class GamePrefsStorage(context: Context) {
-    private val prefs = context.getSharedPreferences("galactic_pawnshop_v3", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("galactic_pawnshop_v4", Context.MODE_PRIVATE)
 
     var credits: Int
         get() = prefs.getInt("credits", 1200)
