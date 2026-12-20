@@ -3,33 +3,46 @@ package com.marchik60.galacticpawnshop
 object GameCatalog {
 
     val tools: List<ToolSpec> = listOf(
-        // Режим халтуры (всегда доступен бесплатно)
-        ToolSpec("hack_tape", "Синяя изолента", DamageType.WIRING, 0, "tool_hack_tape", 0, 0, 99999, 0.65f, "Народный метод без гарантии. Высокий риск брака."),
-
-        // 1. Очистка
-        ToolSpec("clean_1", "Старая тряпка", DamageType.DUST, 1, "tool_clean_1", 150, 0, 18, 1.0f, "Базовая ветошь для пыли, снега и тины."),
-        ToolSpec("clean_2", "Турбо-щётка", DamageType.DUST, 2, "tool_clean_2", 1100, 4, 48, 1.65f, "Механическая щётка с обдувом."),
-        ToolSpec("clean_3", "Пылесос «Вихрь»", DamageType.DUST, 3, "tool_clean_3", 3400, 22, 95, 2.5f, "Ионный очиститель за секунды."),
+        // 1. Очистка (Пыль / Ил / Снег)
+        ToolSpec("clean_1", "Старая тряпка", DamageType.DUST, 1, "tool_clean_1", 120, 0, 14, 1.0f, "ПОРВАНА", "Зашить дырку", "Базовая ветошь для пыли, снега и тины."),
+        ToolSpec("clean_2", "Турбо-щётка", DamageType.DUST, 2, "tool_clean_2", 1100, 4, 48, 1.65f, "ОБЛЫСЕЛА", "Перебить ворс", "Механическая щётка с обдувом."),
+        ToolSpec("clean_3", "Пылесос «Вихрь»", DamageType.DUST, 3, "tool_clean_3", 3400, 22, 95, 2.5f, "ЗАБИЛСЯ", "Прочистить фильтр", "Ионный очиститель за секунды."),
 
         // 2. Ржавчина / Наледь
-        ToolSpec("rust_1", "Кордщётка", DamageType.RUST, 1, "tool_rust_1", 220, 0, 15, 1.0f, "Сдирает ржавчину и корку льда."),
-        ToolSpec("rust_2", "Шлифмашинка", DamageType.RUST, 2, "tool_rust_2", 1400, 6, 42, 1.7f, "Дисковая шлифовка коррозии."),
-        ToolSpec("rust_3", "УЗ-скребок", DamageType.RUST, 3, "tool_rust_3", 4100, 28, 85, 2.6f, "Ультразвук бережно снимает любой налёт."),
+        ToolSpec("rust_1", "Кордщётка", DamageType.RUST, 1, "tool_rust_1", 200, 0, 14, 1.0f, "ЗАТУПИЛАСЬ", "Заточить зубья", "Сдирает ржавчину и корку льда."),
+        ToolSpec("rust_2", "Шлифмашинка", DamageType.RUST, 2, "tool_rust_2", 1400, 6, 42, 1.7f, "СТЁРТА", "Сменить диск", "Дисковая шлифовка коррозии."),
+        ToolSpec("rust_3", "УЗ-скребок", DamageType.RUST, 3, "tool_rust_3", 4100, 28, 85, 2.6f, "РАЗРЯЖЕН", "Откалибровать волну", "Ультразвук бережно снимает любой налёт."),
 
         // 3. Электроника / Пайка
-        ToolSpec("solder_1", "Паяльник 40Вт", DamageType.WIRING, 1, "tool_solder_1", 280, 0, 16, 1.0f, "Простой паяльник для базовых плат."),
-        ToolSpec("solder_2", "Паяльная станция", DamageType.WIRING, 2, "tool_solder_2", 1750, 9, 50, 1.75f, "Точный прогрев и чистый припой."),
-        ToolSpec("solder_3", "Лазер-паяльник", DamageType.WIRING, 3, "tool_solder_3", 4900, 34, 100, 2.7f, "Микро-лазер для квантовых схем."),
+        ToolSpec("solder_1", "Паяльник 40Вт", DamageType.WIRING, 1, "tool_solder_1", 260, 0, 15, 1.0f, "ПЕРЕГОРЕЛ", "Заменить жало", "Простой паяльник для базовых плат."),
+        ToolSpec("solder_2", "Паяльная станция", DamageType.WIRING, 2, "tool_solder_2", 1750, 9, 50, 1.75f, "СБОЙ НАГРЕВА", "Перепаять спираль", "Точный прогрев и чистый припой."),
+        ToolSpec("solder_3", "Лазер-паяльник", DamageType.WIRING, 3, "tool_solder_3", 4900, 34, 100, 2.7f, "РАСФОКУС", "Свести линзу", "Микро-лазер для квантовых схем."),
 
         // 4. Сварка / Трещины
-        ToolSpec("weld_1", "Суперклей", DamageType.CRACK, 1, "tool_weld_1", 180, 0, 12, 1.0f, "Схватывает трещины, но быстро кончается."),
-        ToolSpec("weld_2", "Инвертор сварки", DamageType.CRACK, 2, "tool_weld_2", 1950, 11, 46, 1.7f, "Надёжно заваривает разломы металла."),
-        ToolSpec("weld_3", "Синтезатор", DamageType.CRACK, 3, "tool_weld_3", 5400, 38, 95, 2.6f, "Восстанавливает структуру на уровне атомов."),
+        ToolSpec("weld_1", "Суперклей", DamageType.CRACK, 1, "tool_weld_1", 160, 0, 10, 1.0f, "ЗАСОХ", "Прочистить носик", "Схватывает трещины, но быстро кончается."),
+        ToolSpec("weld_2", "Инвертор сварки", DamageType.CRACK, 2, "tool_weld_2", 1950, 11, 46, 1.7f, "НЕТ ЭЛЕКТРОДОВ", "Зарядить катушку", "Надёжно заваривает разломы металла."),
+        ToolSpec("weld_3", "Синтезатор", DamageType.CRACK, 3, "tool_weld_3", 5400, 38, 95, 2.6f, "ПЕРЕГРЕВ", "Охладить контур", "Восстанавливает структуру на уровне атомов."),
 
         // 5. Калибровка / Руны
-        ToolSpec("calib_1", "Карманная лупа", DamageType.CALIB, 1, "tool_calib_1", 240, 0, 20, 1.0f, "Помогает настроить тонкие механизмы."),
-        ToolSpec("calib_2", "Кварц-калибратор", DamageType.CALIB, 2, "tool_calib_2", 1600, 8, 50, 1.7f, "Резонансная настройка кристаллов и рун."),
-        ToolSpec("calib_3", "Хроно-резонатор", DamageType.CALIB, 3, "tool_calib_3", 4700, 32, 90, 2.6f, "Абсолютная точность любой эпохи.")
+        ToolSpec("calib_1", "Карманная лупа", DamageType.CALIB, 1, "tool_calib_1", 220, 0, 18, 1.0f, "ПОЦАРАПАНА", "Отполировать стекло", "Помогает настроить тонкие механизмы."),
+        ToolSpec("calib_2", "Кварц-калибратор", DamageType.CALIB, 2, "tool_calib_2", 1600, 8, 50, 1.7f, "РАССТРОЕН", "Настроить камертон", "Резонансная настройка кристаллов и рун."),
+        ToolSpec("calib_3", "Хроно-резонатор", DamageType.CALIB, 3, "tool_calib_3", 4700, 32, 90, 2.6f, "СБИТ ТАКТ", "Синхронизировать", "Абсолютная точность любой эпохи.")
+    )
+
+    // Виртуальный инструмент "Халтура" под каждый тип повреждения
+    fun getHackToolFor(damageType: DamageType): ToolSpec = ToolSpec(
+        id = "hack_${damageType.name}",
+        name = damageType.hackName,
+        damageType = damageType,
+        level = 0,
+        drawableName = damageType.hackIcon,
+        costCredits = 0,
+        costCrystals = 0,
+        maxDurability = 99999,
+        speedMultiplier = 0.65f,
+        brokenLabel = "",
+        fixActionLabel = "",
+        description = "Дедовский способ без инструмента. Есть риск брака!"
     )
 
     val locations: List<LocationSpec> = listOf(
