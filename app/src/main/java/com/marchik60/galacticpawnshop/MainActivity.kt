@@ -1,6 +1,5 @@
 package com.marchik60.galacticpawnshop
 
-import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -12,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -80,7 +78,6 @@ fun GalacticPawnshopApp() {
     val storage = remember { GamePrefsStorage(context) }
     val sound = remember { SoundFeedbackHelper(storage) }
 
-    // Основные ресурсы игрока
     var credits by remember { mutableIntStateOf(storage.credits) }
     var crystals by remember { mutableIntStateOf(storage.crystals) }
     var level by remember { mutableIntStateOf(storage.level) }
@@ -88,45 +85,41 @@ fun GalacticPawnshopApp() {
     var energy by remember { mutableIntStateOf(storage.energy) }
     var maxEnergy by remember { mutableIntStateOf(storage.maxEnergy) }
 
-    // Текущая локация и фон
     var currentLocation by remember { mutableStateOf(GameCatalog.locations.first()) }
     var currentBg by remember { mutableStateOf(storage.selectedBg) }
     val purchasedBgs = remember { mutableStateListOf<String>().apply { addAll(storage.getUnlockedSet("purchased_bgs")) } }
 
-    // Прогресс Кодекса коллекции (Ч/Б -> Цвет)
     val unlockedArtifacts = remember { mutableStateListOf<String>().apply { addAll(storage.getUnlockedSet("codex_arts")) } }
     val unlockedClients = remember { mutableStateListOf<String>().apply { addAll(storage.getUnlockedSet("codex_clients")) } }
 
-    // Инструменты игрока (на старте: Синяя изолента + Старая тряпка)
+    // Инструменты игрока (на старте только Старая тряпка; если нет нужного — подставляется режим халтуры)
     val ownedTools = remember {
         mutableStateListOf(
-            OwnedToolState(GameCatalog.tools.first { it.id == "hack_tape" }, 99999),
-            OwnedToolState(GameCatalog.tools.first { it.id == "clean_1" }, 18)
+            OwnedToolState(GameCatalog.tools.first { it.id == "clean_1" }, 14)
         )
     }
     var selectedToolId by remember { mutableStateOf("clean_1") }
+    var toolInRepairMiniGame by remember { mutableStateOf<OwnedToolState?>(null) }
 
     // Склад (макс 20) и витрина ноутбука
     val warehouse = remember { mutableStateListOf<RepairItemInstance>() }
     val shopListings = remember { mutableStateListOf<ShopListing>() }
 
-    // Навигация и модальные окна
+    // Очередь посетителей в зале (максимум 3 человека: ремонт + покупатели лотов с сайта)
+    val hallVisitors = remember { mutableStateListOf<HallVisitor>() }
+    var selectedVisitorUid by remember { mutableStateOf<String?>(null) }
+    var askPriceSlider by remember { mutableFloatStateOf(400f) }
+
     var activeTab by remember { mutableStateOf("Мастерская") }
     var showLaptopModal by remember { mutableStateOf(false) }
     var showLocationModal by remember { mutableStateOf(false) }
     var showVipModal by remember { mutableStateOf(false) }
+    var statusBanner by remember { mutableStateOf("Мастерская открыта! В зал могут заходить до 3 клиентов.") }
 
-    // Текущий заказ клиента
-    var activeOrder by remember { mutableStateOf<ActiveOrder?>(null) }
-    var orderAccepted by remember { mutableStateOf(false) }
-    var askPriceSlider by remember { mutableFloatStateOf(400f) }
-    var statusBanner by remember { mutableStateOf("Добро пожаловать в мастерскую! Ждём первого клиента.") }
-
-    // Полиция / Патруль
     var policePenalty by remember { mutableIntStateOf(0) }
     var showPoliceDialog by remember { mutableStateOf(false) }
+    var visitorUidToRemoveAfterPolice by remember { mutableStateOf<String?>(null) }
 
-    // Статистика и таймер
     val stats = remember { mutableStateOf(GameStatistics()) }
     var adWatchCountToday by remember { mutableIntStateOf(0) }
 
@@ -154,42 +147,93 @@ fun GalacticPawnshopApp() {
         syncStorage()
     }
 
-    fun spawnNextOrder() {
+    fun trySpawnVisitor() {
+        if (hallVisitors.size >= 3) return
         val locClients = GameCatalog.allClients.filter { it.locationId == currentLocation.id }
-        val locArts = GameCatalog.allArtifacts.filter { it.locationId == currentLocation.id && !it.junkyardOnly }
-        if (locClients.isEmpty() || locArts.isEmpty()) return
+        if (locClients.isEmpty()) return
+
+        // Если на сайте есть выставленные лоты, по которым ещё не пришёл покупатель — 55% шанс, что придёт покупатель за лотом
+        val freeListings = shopListings.filter { listing ->
+            hallVisitors.none { it.targetListingUid == listing.uid }
+        }
+        val spawnBuyer = freeListings.isNotEmpty() && (hallVisitors.count { it.type == VisitorType.REPAIR_ORDER } >= 2 || Random.nextInt(100) < 55)
 
         val client = locClients.random()
-        val art = locArts.random()
         if (client.id !in unlockedClients) unlockedClients.add(client.id)
-        if (art.id !in unlockedArtifacts) unlockedArtifacts.add(art.id)
 
-        val minB = (art.baseValue * 1.15f).roundToInt()
-        val maxB = (art.baseValue * 1.55f).roundToInt()
+        if (spawnBuyer) {
+            val listing = freeListings.random()
+            val offer = (listing.askPrice * Random.nextDouble(0.85, 1.05)).roundToInt()
+            val visitor = HallVisitor(
+                uid = "vis_${System.currentTimeMillis()}_${Random.nextInt(999)}",
+                type = VisitorType.SHOP_BUYER,
+                client = client,
+                targetListingUid = listing.uid,
+                targetItemName = listing.customTitle,
+                buyerOfferPrice = offer
+            )
+            hallVisitors.add(visitor)
+            if (selectedVisitorUid == null) {
+                selectedVisitorUid = visitor.uid
+                askPriceSlider = listing.askPrice.toFloat()
+            }
+            statusBanner = "🌐 Покупатель ${client.name} пришёл за лотом «${listing.customTitle}» с сайта!"
+        } else {
+            val locArts = GameCatalog.allArtifacts.filter { it.locationId == currentLocation.id && !it.junkyardOnly }
+            if (locArts.isEmpty()) return
+            val art = locArts.random()
+            if (art.id !in unlockedArtifacts) unlockedArtifacts.add(art.id)
 
-        val instance = RepairItemInstance(
-            uid = "ord_${System.currentTimeMillis()}",
-            artifact = art,
-            conditionPercent = Random.nextInt(15, 40),
-            activeDamage = art.primaryDamage,
-            secondaryPending = art.secondaryDamage
-        )
-        activeOrder = ActiveOrder(client, instance, minB, maxB)
-        orderAccepted = false
-        askPriceSlider = ((minB + maxB) / 2f)
+            val minB = (art.baseValue * 1.15f).roundToInt()
+            val maxB = (art.baseValue * 1.55f).roundToInt()
+            val instance = RepairItemInstance(
+                uid = "ord_${System.currentTimeMillis()}_${Random.nextInt(999)}",
+                artifact = art,
+                conditionPercent = Random.nextInt(15, 40),
+                activeDamage = art.primaryDamage,
+                secondaryPending = art.secondaryDamage
+            )
+            val visitor = HallVisitor(
+                uid = "vis_${System.currentTimeMillis()}_${Random.nextInt(999)}",
+                type = VisitorType.REPAIR_ORDER,
+                client = client,
+                repairItem = instance,
+                minBudget = minB,
+                maxBudget = maxB
+            )
+            hallVisitors.add(visitor)
+            if (selectedVisitorUid == null) {
+                selectedVisitorUid = visitor.uid
+                askPriceSlider = ((minB + maxB) / 2f)
+            }
+        }
         syncStorage()
     }
 
     LaunchedEffect(Unit) {
-        if (activeOrder == null) spawnNextOrder()
+        // На старте в зал заходят 2 посетителя
+        repeat(2) { trySpawnVisitor() }
         while (true) {
             delay(1000L)
             stats.value.secondsPlayed += 1L
+            // Каждые 14 секунд в зале добираются посетители до максимума (3)
+            if (stats.value.secondsPlayed % 14L == 0L && hallVisitors.size < 3) {
+                trySpawnVisitor()
+            }
             if (stats.value.secondsPlayed % 45L == 0L && energy < maxEnergy) {
                 energy += 1
                 syncStorage()
             }
         }
+    }
+
+    val activeVisitor = hallVisitors.firstOrNull { it.uid == selectedVisitorUid } ?: hallVisitors.firstOrNull()
+
+    // Автоматически подбираем подходящий инструмент при смене клиента или стадии поломки
+    LaunchedEffect(activeVisitor?.uid, activeVisitor?.repairItem?.activeDamage) {
+        val dmg = activeVisitor?.repairItem?.activeDamage ?: return@LaunchedEffect
+        val matching = ownedTools.filter { it.spec.damageType == dmg }
+        selectedToolId = matching.maxByOrNull { it.spec.level }?.spec?.id ?: "hack_${dmg.name}"
     }
 
     val isAnimatedBg = currentBg.contains("_anim_")
@@ -202,17 +246,15 @@ fun GalacticPawnshopApp() {
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(if (showLaptopModal || showLocationModal || showVipModal) 12.dp else 0.dp),
+                    .blur(if (showLaptopModal || showLocationModal || showVipModal || toolInRepairMiniGame != null) 12.dp else 0.dp),
                 contentScale = ContentScale.Crop
             )
         }
 
-        // Тёмная виньетка для читаемости UI + живые частицы локации
         Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
         AmbientLocationOverlay(locationId = currentLocation.id, isAnimatedBg = isAnimatedBg)
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // Верхняя панель ресурсов
             TopHudBar(
                 level = level,
                 exp = exp,
@@ -225,7 +267,6 @@ fun GalacticPawnshopApp() {
                 onOpenVip = { showVipModal = true }
             )
 
-            // Бегущая строка статуса / событий
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -241,48 +282,62 @@ fun GalacticPawnshopApp() {
                 )
             }
 
-            // Основная рабочая зона
             Box(modifier = Modifier.weight(1f)) {
                 when (activeTab) {
                     "Мастерская" -> WorkshopTabContent(
-                        order = activeOrder,
-                        orderAccepted = orderAccepted,
+                        visitors = hallVisitors,
+                        activeVisitor = activeVisitor,
                         locationId = currentLocation.id,
                         ownedTools = ownedTools,
                         selectedToolId = selectedToolId,
                         askPriceSlider = askPriceSlider,
+                        onSelectVisitor = { vis ->
+                            selectedVisitorUid = vis.uid
+                            askPriceSlider = if (vis.type == VisitorType.SHOP_BUYER) {
+                                vis.buyerOfferPrice.toFloat()
+                            } else {
+                                ((vis.minBudget + vis.maxBudget) / 2f)
+                            }
+                        },
                         onSelectTool = { selectedToolId = it },
+                        onOpenToolRepair = { toolState -> toolInRepairMiniGame = toolState },
                         onAcceptOrder = {
-                            orderAccepted = true
-                            val item = activeOrder?.item
+                            val vis = activeVisitor ?: return@WorkshopTabContent
+                            vis.orderAccepted = true
+                            val item = vis.repairItem
                             if (item != null) {
                                 val hasProperTool = ownedTools.any { it.spec.damageType == item.activeDamage && it.durability > 0 }
                                 statusBanner = if (hasProperTool) {
                                     "Заказ принят! Отреставрируйте ${item.artifact.name}."
                                 } else {
-                                    "⚠️ Нет нужного инструмента (${item.activeDamage.title})! Придётся халтурить."
+                                    "⚠️ Нет исправного инструмента (${item.activeDamage.title})! Доступна только халтура."
                                 }
                             }
                         },
-                        onDeclineOrder = {
-                            statusBanner = "Вы вежливо отказались от заказа."
-                            spawnNextOrder()
+                        onDeclineVisitor = {
+                            val vis = activeVisitor ?: return@WorkshopTabContent
+                            hallVisitors.remove(vis)
+                            selectedVisitorUid = hallVisitors.firstOrNull()?.uid
+                            statusBanner = "Посетитель ${vis.client.name} ушёл."
+                            trySpawnVisitor()
                         },
                         onRepairTick = { mult ->
                             sound.playToolTick()
                             val tool = ownedTools.firstOrNull { it.spec.id == selectedToolId }
-                            if (tool != null && tool.spec.level > 0 && tool.durability > 0) {
+                            if (tool != null && tool.durability > 0) {
                                 tool.durability = (tool.durability - 1).coerceAtLeast(0)
+                                if (tool.durability == 0) {
+                                    statusBanner = "⚠️ Инструмент «${tool.spec.name}» (${tool.spec.brokenLabel})! Нажмите на него для починки."
+                                }
+                            } else if (selectedToolId.startsWith("hack_")) {
+                                activeVisitor?.repairItem?.usedHackJob = true
                             }
-                            if (tool?.spec?.level == 0) {
-                                activeOrder?.item?.usedHackJob = true
-                            }
-                            activeOrder?.item?.let {
+                            activeVisitor?.repairItem?.let {
                                 it.conditionPercent = (it.conditionPercent + (mult * 2).roundToInt()).coerceAtMost(100)
                             }
                         },
                         onRepairStageDone = {
-                            val item = activeOrder?.item ?: return@WorkshopTabContent
+                            val item = activeVisitor?.repairItem ?: return@WorkshopTabContent
                             if (item.secondaryPending != null) {
                                 item.activeDamage = item.secondaryPending!!
                                 item.secondaryPending = null
@@ -294,26 +349,27 @@ fun GalacticPawnshopApp() {
                             }
                         },
                         onPriceSliderChange = { askPriceSlider = it },
-                        onFinishDeal = { honestHackAdmit ->
-                            val ord = activeOrder ?: return@WorkshopTabContent
+                        onFinishRepairDeal = { honestHackAdmit ->
+                            val vis = activeVisitor ?: return@WorkshopTabContent
+                            val ordItem = vis.repairItem ?: return@WorkshopTabContent
                             val finalPrice = if (honestHackAdmit) (askPriceSlider * 0.75f).roundToInt() else askPriceSlider.roundToInt()
-                            val profit = finalPrice - ord.item.artifact.baseValue
+                            val profit = finalPrice - ordItem.artifact.baseValue
 
-                            // Проверка на жадность и вызов патруля
-                            if (!honestHackAdmit && finalPrice > ord.maxBudget * 1.25f) {
+                            if (!honestHackAdmit && finalPrice > vis.maxBudget * 1.25f) {
                                 sound.playPolice()
                                 policePenalty = (finalPrice * 0.6f).roundToInt()
                                 stats.value.policeVisits += 1
+                                visitorUidToRemoveAfterPolice = vis.uid
                                 showPoliceDialog = true
                                 return@WorkshopTabContent
                             }
 
-                            // Если скрыли халтуру — 50% шанс, что клиент раскусит
-                            if (ord.item.usedHackJob && !honestHackAdmit && Random.nextBoolean()) {
+                            if (ordItem.usedHackJob && !honestHackAdmit && Random.nextBoolean()) {
                                 sound.playPolice()
                                 policePenalty = 350
                                 stats.value.policeVisits += 1
-                                statusBanner = "😱 Клиент заметил синюю изоленту и вызвал патруль!"
+                                visitorUidToRemoveAfterPolice = vis.uid
+                                statusBanner = "😱 Клиент заметил халтуру и вызвал патруль!"
                                 showPoliceDialog = true
                                 return@WorkshopTabContent
                             }
@@ -324,13 +380,12 @@ fun GalacticPawnshopApp() {
                             stats.value.successfulDeals += 1
                             stats.value.totalEarned += finalPrice
                             if (profit > stats.value.bestProfit) stats.value.bestProfit = profit
-                            if (ord.item.conditionPercent >= 98) stats.value.idealRestorations += 1
+                            if (ordItem.conditionPercent >= 98) stats.value.idealRestorations += 1
 
-                            val bonusExp = if (finalPrice <= ord.minBudget || honestHackAdmit) 95 else 60
+                            val bonusExp = if (finalPrice <= vis.minBudget || honestHackAdmit) 95 else 60
                             grantExp(bonusExp)
 
-                            // Шанс получить подарок от благодарного клиента
-                            if ((finalPrice <= ord.minBudget || honestHackAdmit) && Random.nextInt(100) < 25 && warehouse.size < 20) {
+                            if ((finalPrice <= vis.minBudget || honestHackAdmit) && Random.nextInt(100) < 25 && warehouse.size < 20) {
                                 val giftArt = GameCatalog.allArtifacts.filter { it.locationId == currentLocation.id }.random()
                                 val giftReady = Random.nextBoolean()
                                 warehouse.add(
@@ -345,13 +400,44 @@ fun GalacticPawnshopApp() {
                                     )
                                 )
                                 if (giftArt.id !in unlockedArtifacts) unlockedArtifacts.add(giftArt.id)
-                                statusBanner = "🎁 ${ord.client.name} в восторге и подарил «${giftArt.name}» на склад!"
+                                statusBanner = "🎁 ${vis.client.name} подарил «${giftArt.name}» на склад!"
                             } else {
                                 statusBanner = "✅ Сделка закрыта: +$finalPrice 🪙 (+$bonusExp XP)"
                             }
 
+                            hallVisitors.remove(vis)
+                            selectedVisitorUid = hallVisitors.firstOrNull()?.uid
                             syncStorage()
-                            spawnNextOrder()
+                            trySpawnVisitor()
+                        },
+                        onFinishShopBuyerDeal = {
+                            val vis = activeVisitor ?: return@WorkshopTabContent
+                            val listing = shopListings.firstOrNull { it.uid == vis.targetListingUid }
+                            val finalPrice = askPriceSlider.roundToInt()
+
+                            if (listing == null) {
+                                hallVisitors.remove(vis)
+                                selectedVisitorUid = hallVisitors.firstOrNull()?.uid
+                                statusBanner = "Этот товар уже продан с витрины!"
+                                return@WorkshopTabContent
+                            }
+
+                            if (finalPrice > vis.buyerOfferPrice * 1.25f) {
+                                statusBanner = "😤 ${vis.client.name} считает цену завышенной! Снизьте чуть-чуть."
+                                return@WorkshopTabContent
+                            }
+
+                            credits += finalPrice
+                            sound.playCoin()
+                            stats.value.successfulDeals += 1
+                            stats.value.totalEarned += finalPrice
+                            grantExp(80)
+                            shopListings.remove(listing)
+                            hallVisitors.remove(vis)
+                            selectedVisitorUid = hallVisitors.firstOrNull()?.uid
+                            statusBanner = "💻 Лот «${listing.customTitle}» продан покупателю ${vis.client.name} за $finalPrice 🪙!"
+                            syncStorage()
+                            trySpawnVisitor()
                         }
                     )
 
@@ -370,15 +456,10 @@ fun GalacticPawnshopApp() {
                                 syncStorage()
                             }
                         },
-                        onRepairTool = { owned ->
-                            val repairCost = (owned.spec.costCredits * 0.25f).roundToInt().coerceAtLeast(40)
-                            if (credits >= repairCost) {
-                                credits -= repairCost
-                                owned.durability = owned.spec.maxDurability
-                                sound.playCoin()
-                                statusBanner = "Инструмент «${owned.spec.name}» полностью отремонтирован!"
-                                syncStorage()
-                            }
+                        onOpenToolRepair = { toolState -> toolInRepairMiniGame = toolState },
+                        onDiscardTool = { toolState ->
+                            ownedTools.remove(toolState)
+                            statusBanner = "Инструмент «${toolState.spec.name}» выброшен."
                         }
                     )
 
@@ -395,7 +476,6 @@ fun GalacticPawnshopApp() {
                                 val roll = Random.nextInt(100)
                                 when {
                                     roll < 25 -> {
-                                        // 25% шанс найти артефакт (включая редкие эксклюзивы свалки)
                                         val pool = GameCatalog.allArtifacts.filter { it.locationId == currentLocation.id }
                                         val found = pool.random()
                                         if (found.id !in unlockedArtifacts) unlockedArtifacts.add(found.id)
@@ -410,10 +490,9 @@ fun GalacticPawnshopApp() {
                                                     source = "Свалка"
                                                 )
                                             )
-                                            statusBanner = "🎉 Находка: «${found.name}» отправлен на склад!"
+                                            statusBanner = "🎉 Найдено на свалке: «${found.name}» → отправлен на Склад!"
                                         } else {
-                                            credits += found.baseValue / 2
-                                            statusBanner = "Склад переполнен (20/20)! Находка продана перекупщику за ${found.baseValue / 2} 🪙"
+                                            statusBanner = "⚠️ Склад полон (20/20)! Освободите место, чтобы забирать находки."
                                         }
                                     }
                                     roll < 45 -> {
@@ -443,13 +522,21 @@ fun GalacticPawnshopApp() {
                     "Склад" -> WarehouseTabContent(
                         warehouse = warehouse,
                         onTakeToWorkbench = { item ->
-                            activeOrder = ActiveOrder(
+                            if (hallVisitors.size >= 3) {
+                                statusBanner = "В зале уже 3 посетителя! Завершите хотя бы один заказ."
+                                return@WarehouseTabContent
+                            }
+                            val selfOrder = HallVisitor(
+                                uid = "self_${System.currentTimeMillis()}",
+                                type = VisitorType.REPAIR_ORDER,
                                 client = GameCatalog.allClients.filter { it.locationId == currentLocation.id }.random(),
-                                item = item,
+                                repairItem = item,
                                 minBudget = (item.artifact.baseValue * 1.1f).roundToInt(),
-                                maxBudget = (item.artifact.baseValue * 1.5f).roundToInt()
+                                maxBudget = (item.artifact.baseValue * 1.5f).roundToInt(),
+                                orderAccepted = true
                             )
-                            orderAccepted = true
+                            hallVisitors.add(selfOrder)
+                            selectedVisitorUid = selfOrder.uid
                             warehouse.remove(item)
                             activeTab = "Мастерская"
                             statusBanner = "Взято со склада в ремонт: ${item.artifact.name}"
@@ -461,14 +548,12 @@ fun GalacticPawnshopApp() {
                                         uid = item.uid,
                                         item = item,
                                         customTitle = item.artifact.name,
-                                        askPrice = (item.artifact.baseValue * (if (item.isCompleted) 1.45f else 0.85f)).roundToInt(),
-                                        buyer = GameCatalog.allClients.filter { it.locationId == currentLocation.id }.random(),
-                                        buyerOffer = (item.artifact.baseValue * (if (item.isCompleted) 1.35f else 0.8f)).roundToInt()
+                                        askPrice = (item.artifact.baseValue * (if (item.isCompleted) 1.45f else 0.85f)).roundToInt()
                                     )
                                 )
                                 warehouse.remove(item)
                                 showLaptopModal = true
-                                statusBanner = "💻 Лот «${item.artifact.name}» выставлен в интернет-магазин!"
+                                statusBanner = "💻 Лот «${item.artifact.name}» выложен на сайт! Скоро придут покупатели."
                             } else {
                                 statusBanner = "На витрине сайта максимум 6 лотов одновременно!"
                             }
@@ -487,6 +572,25 @@ fun GalacticPawnshopApp() {
                     )
                 }
 
+                // Мини-игра починки самого инструмента (штопка / заточка / замена жала)
+                toolInRepairMiniGame?.let { brokenTool ->
+                    ToolRepairMiniGameModal(
+                        tool = brokenTool,
+                        onFixed = {
+                            brokenTool.durability = brokenTool.spec.maxDurability
+                            sound.playCoin()
+                            statusBanner = "✨ Инструмент «${brokenTool.spec.name}» снова как новый!"
+                            toolInRepairMiniGame = null
+                        },
+                        onDiscardTool = {
+                            ownedTools.remove(brokenTool)
+                            statusBanner = "Инструмент «${brokenTool.spec.name}» выброшен."
+                            toolInRepairMiniGame = null
+                        },
+                        onClose = { toolInRepairMiniGame = null }
+                    )
+                }
+
                 // Оверлей Ноутбука (Интернет-магазин)
                 if (showLaptopModal) {
                     LaptopStoreOverlay(
@@ -497,21 +601,16 @@ fun GalacticPawnshopApp() {
                             val cur = shopListings[idx]
                             shopListings[idx] = cur.copy(askPrice = (cur.askPrice + delta).coerceAtLeast(50))
                         },
-                        onSellListing = { listing ->
-                            val earn = listing.askPrice
-                            credits += earn
-                            stats.value.successfulDeals += 1
-                            stats.value.totalEarned += earn
-                            grantExp(75)
-                            shopListings.remove(listing)
-                            sound.playCoin()
-                            statusBanner = "💻 Продано через сайт за $earn 🪙!"
-                            syncStorage()
+                        onRemoveListing = { listing ->
+                            if (warehouse.size < 20) {
+                                warehouse.add(listing.item)
+                                shopListings.remove(listing)
+                                statusBanner = "Лот «${listing.customTitle}» снят с сайта и возвращён на склад."
+                            }
                         }
                     )
                 }
 
-                // Модальное окно выбора локаций и фонов
                 if (showLocationModal) {
                     LocationAndBackgroundModal(
                         currentLocation = currentLocation,
@@ -523,7 +622,9 @@ fun GalacticPawnshopApp() {
                             if (!loc.isLocked && level >= loc.minPlayerLevel) {
                                 currentLocation = loc
                                 currentBg = loc.regularBgs.first()
-                                spawnNextOrder()
+                                hallVisitors.clear()
+                                selectedVisitorUid = null
+                                trySpawnVisitor()
                                 syncStorage()
                             }
                         },
@@ -543,7 +644,6 @@ fun GalacticPawnshopApp() {
                     )
                 }
 
-                // Диалог Патруля полиции
                 if (showPoliceDialog) {
                     PoliceOverlayDialog(
                         location = currentLocation,
@@ -552,19 +652,26 @@ fun GalacticPawnshopApp() {
                         onPayFine = {
                             credits = (credits - policePenalty).coerceAtLeast(0)
                             showPoliceDialog = false
+                            visitorUidToRemoveAfterPolice?.let { uid ->
+                                hallVisitors.removeAll { it.uid == uid }
+                                selectedVisitorUid = hallVisitors.firstOrNull()?.uid
+                            }
                             statusBanner = "Штраф оплачен. Патруль покинул мастерскую."
                             syncStorage()
-                            spawnNextOrder()
+                            trySpawnVisitor()
                         },
                         onWatchAdEscape = {
                             showPoliceDialog = false
+                            visitorUidToRemoveAfterPolice?.let { uid ->
+                                hallVisitors.removeAll { it.uid == uid }
+                                selectedVisitorUid = hallVisitors.firstOrNull()?.uid
+                            }
                             statusBanner = "📺 Вы договорились с инспектором за рекламу!"
-                            spawnNextOrder()
+                            trySpawnVisitor()
                         }
                     )
                 }
 
-                // Окно VIP-набора (Энергия 15, Топ-инструменты, Кристаллы)
                 if (showVipModal) {
                     VipStarterModal(
                         onActivateDemoVip = {
@@ -587,7 +694,6 @@ fun GalacticPawnshopApp() {
                 }
             }
 
-            // Нижняя панель навигации + кнопка Ноутбука
             BottomNavigationPanel(
                 activeTab = activeTab,
                 warehouseCount = warehouse.size,
@@ -653,62 +759,138 @@ fun TopHudBar(
 
 @Composable
 fun WorkshopTabContent(
-    order: ActiveOrder?,
-    orderAccepted: Boolean,
+    visitors: List<HallVisitor>,
+    activeVisitor: HallVisitor?,
     locationId: LocationId,
     ownedTools: List<OwnedToolState>,
     selectedToolId: String,
     askPriceSlider: Float,
+    onSelectVisitor: (HallVisitor) -> Unit,
     onSelectTool: (String) -> Unit,
+    onOpenToolRepair: (OwnedToolState) -> Unit,
     onAcceptOrder: () -> Unit,
-    onDeclineOrder: () -> Unit,
+    onDeclineVisitor: () -> Unit,
     onRepairTick: (Float) -> Unit,
     onRepairStageDone: () -> Unit,
     onPriceSliderChange: (Float) -> Unit,
-    onFinishDeal: (Boolean) -> Unit
+    onFinishRepairDeal: (Boolean) -> Unit,
+    onFinishShopBuyerDeal: () -> Unit
 ) {
-    if (order == null) return
-    val clientRes = rememberDrawableRes(order.client.drawableName)
-    val activeToolState = ownedTools.firstOrNull { it.spec.id == selectedToolId } ?: ownedTools.first()
-
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Карточка клиента и его бюджет
+        // Очередь гостей в зале (до 3 человек одновременно)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF111827).copy(alpha = 0.85f), RoundedCornerShape(14.dp))
-                .border(1.dp, Color(0xFF283552), RoundedCornerShape(14.dp))
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (clientRes != 0) {
-                Image(
-                    painter = painterResource(id = clientRes),
-                    contentDescription = order.client.name,
-                    modifier = Modifier.size(68.dp).clip(RoundedCornerShape(10.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(order.client.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("• ${order.client.trait}", color = Color(0xFF00E5FF), fontSize = 11.sp)
+            visitors.forEach { vis ->
+                val isSelected = vis.uid == activeVisitor?.uid
+                val resId = rememberDrawableRes(vis.client.drawableName)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isSelected) Color(0xFF00E5FF).copy(alpha = 0.28f)
+                            else Color(0xFF111827).copy(alpha = 0.85f)
+                        )
+                        .border(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) Color(0xFF00E5FF) else Color(0xFF2B3854),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable { onSelectVisitor(vis) }
+                        .padding(5.dp)
+                ) {
+                    if (resId != 0) {
+                        Image(
+                            painter = painterResource(id = resId),
+                            contentDescription = null,
+                            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Column {
+                        Text(vis.client.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = if (vis.type == VisitorType.SHOP_BUYER) "🛒 Покупка" else "🔧 Ремонт",
+                            color = if (vis.type == VisitorType.SHOP_BUYER) Color(0xFFFFD54F) else Color(0xFF69F0AE),
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-                Text("Предмет: ${order.item.artifact.name}", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text("Бюджет клиента: ${order.minBudget}–${order.maxBudget} 🪙", color = Color(0xFF69F0AE), fontSize = 11.sp)
             }
         }
 
-        if (!orderAccepted) {
-            // Осмотр заказа до принятия
-            val artRes = rememberDrawableRes(order.item.artifact.drawableName)
+        if (activeVisitor == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Ожидаем посетителей в зале...", color = Color.LightGray)
+            }
+            return
+        }
+
+        // Вариант 1: Посетитель пришёл купить лот с нашего интернет-магазина
+        if (activeVisitor.type == VisitorType.SHOP_BUYER) {
+            val clientRes = rememberDrawableRes(activeVisitor.client.drawableName)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827).copy(alpha = 0.9f)),
+                border = BorderStroke(1.dp, Color(0xFFFFD54F)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (clientRes != 0) {
+                        Image(
+                            painter = painterResource(id = clientRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(92.dp).clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("${activeVisitor.client.name} (${activeVisitor.client.trait})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Пришёл с сайта за лотом: «${activeVisitor.targetItemName}»", color = Color(0xFF00E5FF), fontSize = 12.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Готов заплатить: ~${activeVisitor.buyerOfferPrice} 🪙", color = Color(0xFF69F0AE), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text("Ваша цена при торге: ${askPriceSlider.roundToInt()} 🪙", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
+                    Slider(
+                        value = askPriceSlider,
+                        onValueChange = onPriceSliderChange,
+                        valueRange = (activeVisitor.buyerOfferPrice * 0.7f)..(activeVisitor.buyerOfferPrice * 1.4f)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onDeclineVisitor, modifier = Modifier.weight(1f)) {
+                            Text("Отказать", color = Color(0xFFFF5252))
+                        }
+                        Button(
+                            onClick = onFinishShopBuyerDeal,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                            modifier = Modifier.weight(1.4f)
+                        ) {
+                            Text("Продать за ${askPriceSlider.roundToInt()} 🪙", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        // Вариант 2: Посетитель принёс вещь в ремонт
+        val item = activeVisitor.repairItem ?: return
+        if (!activeVisitor.orderAccepted) {
+            val artRes = rememberDrawableRes(item.artifact.drawableName)
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111827).copy(alpha = 0.88f)),
                 modifier = Modifier.fillMaxWidth()
@@ -718,25 +900,22 @@ fun WorkshopTabContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (artRes != 0) {
-                        Image(
-                            painter = painterResource(id = artRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(135.dp)
-                        )
+                        Image(painter = painterResource(id = artRes), contentDescription = null, modifier = Modifier.size(125.dp))
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(order.item.artifact.lore, color = Color.LightGray, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text("${activeVisitor.client.name} • ${activeVisitor.client.trait}", color = Color(0xFF00E5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(item.artifact.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(item.artifact.lore, color = Color.LightGray, fontSize = 11.sp, textAlign = TextAlign.Center)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Поломка: ${order.item.activeDamage.title}" +
-                                (order.item.secondaryPending?.let { " + ${it.title}" } ?: ""),
+                        "Поломка: ${item.activeDamage.title}" + (item.secondaryPending?.let { " + ${it.title}" } ?: ""),
                         color = Color(0xFFFFAB40),
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Бюджет клиента: ${activeVisitor.minBudget}–${activeVisitor.maxBudget} 🪙", color = Color(0xFF69F0AE), fontSize = 12.sp)
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = onDeclineOrder, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = onDeclineVisitor, modifier = Modifier.weight(1f)) {
                             Text("Отказать", color = Color(0xFFFF5252))
                         }
                         Button(
@@ -750,62 +929,93 @@ fun WorkshopTabContent(
                 }
             }
         } else {
-            // Реалистичный верстак
+            // Фильтруем ТОЛЬКО инструменты, подходящие под текущее повреждение + режим халтуры
+            val relevantOwned = ownedTools.filter { it.spec.damageType == item.activeDamage }
+            val hackSpec = remember(item.activeDamage) { GameCatalog.getHackToolFor(item.activeDamage) }
+
+            val activeOwned = relevantOwned.firstOrNull { it.spec.id == selectedToolId }
+            val activeSpec = activeOwned?.spec ?: hackSpec
+            val isBroken = activeOwned != null && activeOwned.durability <= 0
+
             RealisticWorkbenchStage(
-                item = order.item,
+                item = item,
                 locationId = locationId,
-                activeTool = activeToolState.spec,
-                toolBroken = activeToolState.durability <= 0,
+                activeTool = activeSpec,
+                toolBroken = isBroken,
                 onProgressStep = onRepairTick,
                 onStageComplete = onRepairStageDone
             )
 
-            // Панель выбора инструментов (с индикатором прочности)
+            // Панель релевантных инструментов под текущую стадию
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ownedTools.forEach { owned ->
+                // Сначала купленные инструменты для этого типа поломки
+                relevantOwned.forEach { owned ->
                     val selected = owned.spec.id == selectedToolId
                     val resId = rememberDrawableRes(owned.spec.drawableName)
-                    val isBroken = owned.durability <= 0
+                    val broken = owned.durability <= 0
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .width(74.dp)
+                            .width(86.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 when {
-                                    isBroken -> Color(0xFF4A1010)
+                                    broken -> Color(0xFF4A1010)
                                     selected -> Color(0xFF00E5FF).copy(alpha = 0.28f)
                                     else -> Color(0xFF111827).copy(alpha = 0.85f)
                                 }
                             )
                             .border(
                                 width = if (selected) 1.5.dp else 1.dp,
-                                color = if (selected) Color(0xFF00E5FF) else Color(0xFF2B3854),
+                                color = if (broken) Color.Red else if (selected) Color(0xFF00E5FF) else Color(0xFF2B3854),
                                 shape = RoundedCornerShape(10.dp)
                             )
-                            .clickable { onSelectTool(owned.spec.id) }
+                            .clickable {
+                                if (broken) onOpenToolRepair(owned)
+                                else onSelectTool(owned.spec.id)
+                            }
                             .padding(5.dp)
                     ) {
                         if (resId != 0) {
-                            Image(painter = painterResource(id = resId), contentDescription = null, modifier = Modifier.size(34.dp))
+                            Image(painter = painterResource(id = resId), contentDescription = null, modifier = Modifier.size(32.dp))
                         }
                         Text(owned.spec.name, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            text = if (owned.spec.level == 0) "Халтура" else if (isBroken) "СЛОМАН" else "${owned.durability}/${owned.spec.maxDurability}",
-                            color = if (isBroken) Color.Red else Color.LightGray,
-                            fontSize = 8.sp
+                            text = if (broken) "${owned.spec.brokenLabel} (Починить)" else "${owned.durability}/${owned.spec.maxDurability}",
+                            color = if (broken) Color(0xFFFF8A80) else Color(0xFF69F0AE),
+                            fontSize = 8.sp,
+                            maxLines = 1
                         )
                     }
                 }
+
+                // Всегда доступен профильный метод халтуры (рукав, монетка, синяя изолента и т.д.)
+                val hackSelected = selectedToolId == hackSpec.id || activeOwned == null
+                val hackRes = rememberDrawableRes(hackSpec.drawableName)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(88.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (hackSelected) Color(0xFFFF9100).copy(alpha = 0.28f) else Color(0xFF111827).copy(alpha = 0.85f))
+                        .border(1.dp, if (hackSelected) Color(0xFFFFAB40) else Color(0xFF2B3854), RoundedCornerShape(10.dp))
+                        .clickable { onSelectTool(hackSpec.id) }
+                        .padding(5.dp)
+                ) {
+                    if (hackRes != 0) {
+                        Image(painter = painterResource(id = hackRes), contentDescription = null, modifier = Modifier.size(32.dp))
+                    }
+                    Text(hackSpec.name, color = Color(0xFFFFD54F), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Халтура", color = Color(0xFFFFAB40), fontSize = 8.sp)
+                }
             }
 
-            // Блок сдачи работы и торга
-            if (order.item.isCompleted) {
+            if (item.isCompleted) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF111827).copy(alpha = 0.92f)),
                     modifier = Modifier.fillMaxWidth()
@@ -813,25 +1023,22 @@ fun WorkshopTabContent(
                     Column(modifier = Modifier.padding(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Ваша цена: ${askPriceSlider.roundToInt()} 🪙", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("Бюджет: ${order.minBudget}–${order.maxBudget}", color = Color.LightGray, fontSize = 11.sp)
+                            Text("Бюджет: ${activeVisitor.minBudget}–${activeVisitor.maxBudget}", color = Color.LightGray, fontSize = 11.sp)
                         }
                         Slider(
                             value = askPriceSlider,
                             onValueChange = onPriceSliderChange,
-                            valueRange = (order.item.artifact.baseValue * 0.7f)..(order.maxBudget * 1.5f),
-                            modifier = Modifier.height(28.dp)
+                            valueRange = (item.artifact.baseValue * 0.7f)..(activeVisitor.maxBudget * 1.5f),
+                            modifier = Modifier.height(26.dp)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            if (order.item.usedHackJob) {
-                                OutlinedButton(
-                                    onClick = { onFinishDeal(true) },
-                                    modifier = Modifier.weight(1f)
-                                ) {
+                            if (item.usedHackJob) {
+                                OutlinedButton(onClick = { onFinishRepairDeal(true) }, modifier = Modifier.weight(1f)) {
                                     Text("Честно: халтура (-25%)", fontSize = 10.sp, color = Color(0xFF00E5FF))
                                 }
                             }
                             Button(
-                                onClick = { onFinishDeal(false) },
+                                onClick = { onFinishRepairDeal(false) },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
                                 modifier = Modifier.weight(1f)
                             ) {
@@ -851,16 +1058,17 @@ fun ToolsShopTab(
     crystals: Int,
     ownedTools: List<OwnedToolState>,
     onBuyTool: (ToolSpec) -> Unit,
-    onRepairTool: (OwnedToolState) -> Unit
+    onOpenToolRepair: (OwnedToolState) -> Unit,
+    onDiscardTool: (OwnedToolState) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            Text("🛠 Магазин и ремонт инструментов", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("🛠 Инструменты: покупка, штопка и ремонт", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
-        items(GameCatalog.tools.filter { it.level > 0 }) { spec ->
+        items(GameCatalog.tools) { spec ->
             val owned = ownedTools.firstOrNull { it.spec.id == spec.id }
             val resId = rememberDrawableRes(spec.drawableName)
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827).copy(alpha = 0.9f))) {
@@ -875,7 +1083,7 @@ fun ToolsShopTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${spec.name} (Ур. ${spec.level})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text(spec.description, color = Color.LightGray, fontSize = 10.sp)
-                        Text("Тип: ${spec.damageType.title}", color = Color(0xFF00E5FF), fontSize = 10.sp)
+                        Text("Назначение: ${spec.damageType.title}", color = Color(0xFF00E5FF), fontSize = 10.sp)
                     }
                     if (owned == null) {
                         Button(
@@ -887,15 +1095,32 @@ fun ToolsShopTab(
                             Text(priceLabel, fontSize = 10.sp)
                         }
                     } else {
+                        val broken = owned.durability <= 0
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Прочность: ${owned.durability}/${spec.maxDurability}", color = Color(0xFF69F0AE), fontSize = 10.sp)
+                            Text(
+                                text = if (broken) spec.brokenLabel else "Запас: ${owned.durability}/${spec.maxDurability}",
+                                color = if (broken) Color(0xFFFF5252) else Color(0xFF69F0AE),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
                             if (owned.durability < spec.maxDurability) {
-                                OutlinedButton(
-                                    onClick = { onRepairTool(owned) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(26.dp)
-                                ) {
-                                    Text("Починить", fontSize = 9.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    OutlinedButton(
+                                        onClick = { onOpenToolRepair(owned) },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(26.dp)
+                                    ) {
+                                        Text(spec.fixActionLabel, fontSize = 9.sp, color = Color(0xFF00E5FF))
+                                    }
+                                    if (broken) {
+                                        OutlinedButton(
+                                            onClick = { onDiscardTool(owned) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                            modifier = Modifier.height(26.dp)
+                                        ) {
+                                            Text("Выброс", fontSize = 9.sp, color = Color(0xFFFF5252))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -929,7 +1154,7 @@ fun JunkyardTabContent(
             Card(colors = CardDefaults.cardColors(containerColor = Color.Black.copy(alpha = 0.78f))) {
                 Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(location.junkyardTitle, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Шанс вытащить редкий артефакт: 25% • Склад: $warehouseCount/20", color = Color.White, fontSize = 11.sp)
+                    Text("Находки складываются на Склад ($warehouseCount/20) • Шанс артефакта: 25%", color = Color.White, fontSize = 11.sp)
                 }
             }
 
@@ -966,7 +1191,7 @@ fun WarehouseTabContent(
 ) {
     Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
         Text("📦 Склад артефактов (${warehouse.size}/20)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Text("Сюда попадают находки со свалки и подарки от клиентов.", color = Color.LightGray, fontSize = 11.sp)
+        Text("Отреставрируйте или выложите на сайт в Ноутбуке, чтобы привлечь покупателей.", color = Color.LightGray, fontSize = 11.sp)
         Spacer(modifier = Modifier.height(8.dp))
 
         if (warehouse.isEmpty()) {
@@ -1051,11 +1276,10 @@ fun CodexAndStatsTab(
             .padding(10.dp)
     ) {
         Text("📖 Кодекс коллекции: $globalPct% • В игре: ${stats.secondsPlayed / 60} мин", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text("Починено: ${stats.totalRestored} • Сделок: ${stats.successfulDeals} • Рекорд: +${stats.bestProfit} 🪙", color = Color.LightGray, fontSize = 10.sp)
+        Text("Ур. $playerLevel • Починено: ${stats.totalRestored} • Сделок: ${stats.successfulDeals} • Рекорд: +${stats.bestProfit} 🪙", color = Color.LightGray, fontSize = 10.sp)
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Вкладки миров
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GameCatalog.locations.filter { !it.isLocked }.forEach { loc ->
                 FilterChip(
@@ -1154,7 +1378,7 @@ fun LaptopStoreOverlay(
     listings: List<ShopListing>,
     onClose: () -> Unit,
     onUpdatePrice: (Int, Int) -> Unit,
-    onSellListing: (ShopListing) -> Unit
+    onRemoveListing: (ShopListing) -> Unit
 ) {
     val laptopRes = rememberDrawableRes(laptopDrawable)
     Box(
@@ -1173,7 +1397,6 @@ fun LaptopStoreOverlay(
             )
         }
 
-        // Область экрана ноутбука
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.76f)
@@ -1186,7 +1409,7 @@ fun LaptopStoreOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("🌐 МАГАЗИН ЛАВКИ", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("🌐 ВИТРИНА ЛАВКИ", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
                     "✖",
                     color = Color(0xFFFF5252),
@@ -1199,7 +1422,7 @@ fun LaptopStoreOverlay(
             if (listings.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        "Витрина пуста.\nОтправьте предметы со Склада на сайт!",
+                        "Витрина пуста.\nВыставьте предметы со Склада, и в зал придут покупатели!",
                         color = Color.LightGray,
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center
@@ -1222,7 +1445,7 @@ fun LaptopStoreOverlay(
                             }
                             Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                                 Text(item.customTitle, color = Color.White, fontSize = 10.sp, maxLines = 1)
-                                Text("Покупатель: ${item.buyer?.name ?: "Поиск..."}", color = Color(0xFF69F0AE), fontSize = 8.sp)
+                                Text("Ждём покупателя в зале", color = Color(0xFF69F0AE), fontSize = 8.sp)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("-", color = Color.Yellow, modifier = Modifier.clickable { onUpdatePrice(idx, -25) }.padding(4.dp))
@@ -1233,11 +1456,11 @@ fun LaptopStoreOverlay(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF00C853))
-                                    .clickable { onSellListing(item) }
+                                    .background(Color(0xFF37474F))
+                                    .clickable { onRemoveListing(item) }
                                     .padding(horizontal = 6.dp, vertical = 4.dp)
                             ) {
-                                Text("Продать", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("Снять", color = Color.White, fontSize = 9.sp)
                             }
                         }
                     }
@@ -1271,7 +1494,6 @@ fun LocationAndBackgroundModal(
             }
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Выбор локации
             GameCatalog.locations.forEach { loc ->
                 val locked = loc.isLocked || playerLevel < loc.minPlayerLevel
                 Row(
@@ -1304,7 +1526,7 @@ fun LocationAndBackgroundModal(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            Text("🖼 Фоны текущей локации (нажмите для выбора/покупки):", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("🖼 Фоны текущей локации:", color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(6.dp))
 
             val allLocBgs = buildList {
@@ -1482,7 +1704,6 @@ fun BottomNavigationPanel(
                 )
             }
         }
-        // Кнопка Ноутбука (Интернет-витрина)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
