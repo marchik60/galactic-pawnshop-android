@@ -113,6 +113,7 @@ fun GalacticPawnshopApp() {
     var askPriceSlider by remember { mutableFloatStateOf(400f) }
 
     var activeScreen by remember { mutableStateOf("Верстак") }
+    var workbenchRevision by remember { mutableIntStateOf(0) }
     var showVipModal by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf("Добро пожаловать в Галактический Ломбард!") }
 
@@ -148,7 +149,26 @@ fun GalacticPawnshopApp() {
         if (exp >= need) {
             exp -= need
             level += 1
-            statusBanner = "🎉 Новый уровень: $level! Открыты новые интерьеры и клиенты."
+
+            val unlockedRegularBg = currentLocation.regularBgs
+                .mapIndexedNotNull { idx, bg ->
+                    val reqLvl = GameCatalog.getRequiredLevelForRegularBg(currentLocation, idx)
+                    if (level >= reqLvl) reqLvl to bg else null
+                }
+                .maxByOrNull { it.first }
+                ?.second
+
+            if (
+                unlockedRegularBg != null &&
+                unlockedRegularBg != currentBg &&
+                !currentBg.contains("_prem_") &&
+                !currentBg.contains("_anim_")
+            ) {
+                currentBg = unlockedRegularBg
+                statusBanner = "🎉 Уровень $level! Автоматически сменён интерьер лавки."
+            } else {
+                statusBanner = "🎉 Новый уровень: $level! Открыты новые интерьеры и клиенты."
+            }
         }
         syncStorage()
     }
@@ -308,6 +328,7 @@ fun GalacticPawnshopApp() {
                         selectedToolId = selectedToolId,
                         askPriceSlider = askPriceSlider,
                         buyerRageCount = buyerRageCount,
+                        workbenchRevision = workbenchRevision,
                         onSelectVisitor = { vis ->
                             selectedVisitorUid = vis.uid
                             buyerRageCount = 0
@@ -370,10 +391,12 @@ fun GalacticPawnshopApp() {
                             if (item.secondaryPending != null) {
                                 item.activeDamage = item.secondaryPending!!
                                 item.secondaryPending = null
+                                workbenchRevision += 1
                                 statusBanner = "Первый этап готов! Далее: ${item.activeDamage.getLocalizedDamageTitle(currentLocation.id)}"
                             } else {
                                 item.isCompleted = true
                                 item.conditionPercent = if (item.usedHackJob) Random.nextInt(68, 86) else 100
+                                workbenchRevision += 1
                                 statusBanner = if (activeVisitor?.isFromWarehouse == true) {
                                     "✨ Артефакт со склада восстановлен на ${item.conditionPercent}%! Отправьте на Склад или Сайт."
                                 } else {
@@ -784,7 +807,6 @@ fun GalacticPawnshopApp() {
                     )
                 }
 
-                // Окно охраны свалки + кнопка покупки VIP
                 if (showJunkyardGuardModal) {
                     JunkyardGuardDialog(
                         location = currentLocation,
@@ -1133,6 +1155,7 @@ fun WorkshopTabContent(
     selectedToolId: String,
     askPriceSlider: Float,
     buyerRageCount: Int,
+    workbenchRevision: Int = 0,
     onSelectVisitor: (HallVisitor) -> Unit,
     onSelectTool: (String) -> Unit,
     onOpenToolRepair: (OwnedToolState) -> Unit,
@@ -1151,7 +1174,6 @@ fun WorkshopTabContent(
             .padding(vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Ряд персонажей очереди на всю ширину экрана без обрезания по бокам
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1225,13 +1247,12 @@ fun WorkshopTabContent(
             }
         }
 
-        // Центральная рабочая зона с отступом от левых и правых боковых кнопок
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 64.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.Bottom
         ) {
             if (activeVisitor == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1445,9 +1466,12 @@ fun WorkshopTabContent(
                     locationId = locationId,
                     activeTool = activeSpec,
                     toolBroken = isBroken,
+                    revisionKey = workbenchRevision,
                     onProgressStep = onRepairTick,
                     onStageComplete = onRepairStageDone
                 )
+
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Row(
                     modifier = Modifier
@@ -1524,6 +1548,7 @@ fun WorkshopTabContent(
                 }
 
                 if (item.isCompleted) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     if (activeVisitor.isFromWarehouse) {
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFF111827).copy(alpha = 0.92f)),
