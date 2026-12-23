@@ -295,7 +295,7 @@ fun ToolRepairMiniGameModal(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("🔧 Починка: ${tool.spec.name}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                Text(tool.spec.categoryTitle, color = Color(0xFF80DEEA), fontSize = 11.sp)
+                Text(tool.spec.damageType.categoryTitle, color = Color(0xFF80DEEA), fontSize = 11.sp)
                 Spacer(modifier = Modifier.height(10.dp))
 
                 when (tool.spec.damageType) {
