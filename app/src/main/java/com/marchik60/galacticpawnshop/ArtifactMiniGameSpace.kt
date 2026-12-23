@@ -393,7 +393,7 @@ private fun SpaceOrbitCalibGame(
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         SpaceHeader("Резонанс-радар • ${(hold * 100).roundToInt()}%", artRes, toolRes, toolBroken)
-        LinearProgressIndicator(
+        GameProgressBar(
             progress = hold,
             color = Color(0xFF69F0AE),
             trackColor = Color(0xFF1E2A44),
