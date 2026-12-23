@@ -1,50 +1,94 @@
 package com.marchik60.galacticpawnshop
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.random.Random
 
-data class DebrisParticle(
-    var x: Float,
-    var y: Float,
-    var vx: Float,
-    var vy: Float,
-    var alpha: Float,
-    val color: Color,
-    val radius: Float
-)
+@Composable
+fun AmbientLocationOverlay(
+    locationId: LocationId,
+    isAnimatedBg: Boolean
+) {
+    val inf = rememberInfiniteTransition(label = "ambient_fx")
+    val phase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing)),
+        label = "phase"
+    )
+    val glowAlpha by inf.animateFloat(
+        initialValue = 0.06f,
+        targetValue = 0.16f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse),
+        label = "glow"
+    )
+
+    val particles = remember(locationId) {
+        List(24) {
+            Triple(Random.nextFloat(), Random.nextFloat(), Random.nextFloat() * 3f + 1.5f)
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        if (isAnimatedBg) {
+            val rayColor = when (locationId) {
+                LocationId.SEA -> Color(0xFF00E5FF)
+                LocationId.WINTER -> Color(0xFFFFD54F)
+                else -> Color(0xFF7C4DFF)
+            }
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(rayColor.copy(alpha = glowAlpha), Color.Transparent)
+                )
+            )
+        }
+
+        particles.forEachIndexed { idx, (px, py, rad) ->
+            when (locationId) {
+                LocationId.WINTER -> {
+                    val y = ((py + phase + idx * 0.03f) % 1f) * h
+                    val x = ((px + kotlin.math.sin((phase * 6.28f + idx).toDouble()).toFloat() * 0.02f + 1f) % 1f) * w
+                    drawCircle(Color.White.copy(alpha = 0.45f), radius = rad, center = Offset(x, y))
+                }
+                LocationId.SEA -> {
+                    val y = ((1f - ((py + phase + idx * 0.04f) % 1f))) * h
+                    val x = px * w
+                    drawCircle(Color(0xFF80DEEA).copy(alpha = 0.35f), radius = rad, center = Offset(x, y))
+                }
+                else -> {
+                    val alpha = 0.15f + 0.35f * abs(kotlin.math.sin((phase * 6.28f + idx).toDouble())).toFloat()
+                    drawCircle(Color(0xFF80D8FF).copy(alpha = alpha), radius = rad * 0.8f, center = Offset(px * w, py * h))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun RealisticWorkbenchStage(
@@ -55,275 +99,175 @@ fun RealisticWorkbenchStage(
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    val artResId = remember(item.artifact.drawableName) {
-        context.resources.getIdentifier(item.artifact.drawableName, "drawable", context.packageName)
-    }
+    val artRes = rememberDrawableRes(item.artifact.drawableName)
+    val toolRes = rememberDrawableRes(activeTool.drawableName)
 
-    val gridSize = 14
-    val totalCells = gridSize * gridSize
-    val dirtMask = remember(item.uid, item.activeDamage) {
-        mutableStateListOf<Boolean>().apply { repeat(totalCells) { add(true) } }
-    }
+    var stageProgress by remember(item.uid, item.activeDamage) { mutableFloatStateOf(0f) }
+    var stageFired by remember(item.uid, item.activeDamage) { mutableStateOf(false) }
+    var fingerPos by remember { mutableStateOf<Offset?>(null) }
+    val sparks = remember { mutableStateListOf<Offset>() }
 
-    val particles = remember { mutableStateListOf<DebrisParticle>() }
-    var tick by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameNanos {
-                if (particles.isNotEmpty()) {
-                    val iter = particles.listIterator()
-                    while (iter.hasNext()) {
-                        val p = iter.next()
-                        p.x += p.vx
-                        p.y += p.vy
-                        p.vy += 0.35f
-                        p.alpha -= 0.04f
-                        if (p.alpha <= 0f) iter.remove()
-                    }
-                    tick++
-                }
-            }
-        }
-    }
-
-    val clearedRatio = dirtMask.count { !it }.toFloat() / totalCells
-
-    LaunchedEffect(clearedRatio) {
-        if (clearedRatio >= 0.88f && !item.isCompleted) {
-            onStageComplete()
-        }
-    }
-
-    val brushRadius = when {
-        toolBroken -> 0f
-        activeTool.level == 0 -> 38f
-        activeTool.level == 1 -> 52f
-        activeTool.level == 2 -> 72f
-        else -> 95f
-    }
-
-    val particleColor = when (item.activeDamage) {
-        DamageType.DUST -> when (locationId) {
-            LocationId.SEA -> Color(0xFF2E7D32)
-            LocationId.WINTER -> Color(0xFFE0F7FA)
-            else -> Color(0xFF8D6E63)
-        }
-        DamageType.RUST -> if (locationId == LocationId.WINTER) Color(0xFF80DEEA) else Color(0xFFD84315)
-        DamageType.WIRING -> Color(0xFFFFAB00)
-        DamageType.CRACK -> Color(0xFF00E5FF)
-        DamageType.CALIB -> Color(0xFFE040FB)
-    }
-
-    Box(
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0E1525).copy(alpha = 0.90f)),
+        border = BorderStroke(1.5.dp, if (item.isCompleted) Color(0xFF69F0AE) else Color(0xFF00E5FF)),
         modifier = Modifier
             .fillMaxWidth()
-            .height(235.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF0E131F).copy(alpha = 0.88f))
-            .border(1.5.dp, Color(0xFF26324D), RoundedCornerShape(18.dp))
-            .pointerInput(item.uid, item.activeDamage, activeTool.id, toolBroken) {
-                detectDragGestures { change, _ ->
-                    change.consume()
-                    if (toolBroken) return@detectDragGestures
-                    val pos = change.position
-                    val cellW = size.width.toFloat() / gridSize
-                    val cellH = size.height.toFloat() / gridSize
-                    var hit = false
+            .height(215.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.artifact.name,
+                    color = Color(0xFFFFD54F),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "${item.conditionPercent}%",
+                    color = Color(0xFF69F0AE),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 12.sp
+                )
+            }
 
-                    for (r in 0 until gridSize) {
-                        for (c in 0 until gridSize) {
-                            val idx = r * gridSize + c
-                            if (dirtMask[idx]) {
-                                val cx = (c + 0.5f) * cellW
-                                val cy = (r + 0.5f) * cellH
-                                if (hypot(pos.x - cx, pos.y - cy) <= brushRadius) {
-                                    dirtMask[idx] = false
-                                    hit = true
+            if (!item.isCompleted) {
+                Text(
+                    text = if (toolBroken) "⚠️ Инструмент сломан! Нажмите на него ниже для починки"
+                    else "Водите пальцем по предмету: ${item.activeDamage.getLocalizedDamageTitle(locationId)}",
+                    color = if (toolBroken) Color(0xFFFF5252) else Color(0xFF80DEEA),
+                    fontSize = 10.sp,
+                    textAlign = TextAlign.Center
+                )
+            } else {
+                Text(
+                    text = "✨ Реставрация завершена!",
+                    color = Color(0xFF69F0AE),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                )
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF141E33))
+                    .pointerInput(item.uid, item.activeDamage, item.isCompleted, toolBroken, activeTool.id) {
+                        if (item.isCompleted || toolBroken) return@pointerInput
+                        var accDist = 0f
+                        detectDragGestures(
+                            onDragStart = { pos -> fingerPos = pos },
+                            onDragEnd = {
+                                fingerPos = null
+                                sparks.clear()
+                            },
+                            onDragCancel = {
+                                fingerPos = null
+                                sparks.clear()
+                            }
+                        ) { change, dragAmount ->
+                            change.consume()
+                            fingerPos = change.position
+                            sparks.add(change.position)
+                            if (sparks.size > 14) sparks.removeAt(0)
+
+                            accDist += dragAmount.getDistance()
+                            if (accDist >= 38f) {
+                                accDist = 0f
+                                onProgressStep(activeTool.speedMultiplier)
+                                stageProgress = (stageProgress + 0.055f * activeTool.speedMultiplier).coerceIn(0f, 1f)
+                                if (stageProgress >= 1f && !stageFired) {
+                                    stageFired = true
+                                    sparks.clear()
+                                    onStageComplete()
                                 }
                             }
                         }
                     }
+            ) {
+                if (artRes != 0) {
+                    Image(
+                        painter = painterResource(id = artRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(118.dp)
+                    )
+                }
 
-                    if (hit) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onProgressStep(activeTool.speedMultiplier)
-                        repeat(4) {
-                            particles.add(
-                                DebrisParticle(
-                                    x = pos.x + Random.nextFloat() * 20f - 10f,
-                                    y = pos.y + Random.nextFloat() * 20f - 10f,
-                                    vx = Random.nextFloat() * 8f - 4f,
-                                    vy = Random.nextFloat() * -6f - 1f,
-                                    alpha = 1f,
-                                    color = particleColor,
-                                    radius = Random.nextFloat() * 4f + 2.5f
-                                )
-                            )
-                        }
+                // Визуальный слой загрязнения/дефекта, исчезающий по мере очистки
+                val dirtAlpha = if (item.isCompleted) 0f else (1f - stageProgress) * 0.65f
+                if (dirtAlpha > 0.02f) {
+                    val overlayColor = when (item.activeDamage) {
+                        DamageType.DUST -> Color(0xFF90A4AE)
+                        DamageType.RUST -> Color(0xFF8D4004)
+                        DamageType.WIRING -> Color(0xFF263238)
+                        DamageType.CRACK -> Color(0xFF455A64)
+                        DamageType.CALIB -> Color(0xFF311B92)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(112.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(overlayColor.copy(alpha = dirtAlpha))
+                    )
+                }
+
+                // Искры/следы работы инструмента
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val sparkColor = when (item.activeDamage) {
+                        DamageType.DUST -> Color(0xFFE0F7FA)
+                        DamageType.RUST -> Color(0xFFFFAB40)
+                        DamageType.WIRING -> Color(0xFF00E5FF)
+                        DamageType.CRACK -> Color(0xFFFF5252)
+                        DamageType.CALIB -> Color(0xFFE040FB)
+                    }
+                    sparks.forEachIndexed { i, pt ->
+                        val r = (i + 1) * 0.6f
+                        drawCircle(sparkColor.copy(alpha = 0.7f), radius = r, center = pt)
                     }
                 }
-            }
-            .pointerInput(item.uid, item.activeDamage, activeTool.id, toolBroken) {
-                detectTapGestures { pos ->
-                    if (toolBroken) return@detectTapGestures
-                    val cellW = size.width.toFloat() / gridSize
-                    val cellH = size.height.toFloat() / gridSize
-                    for (r in 0 until gridSize) {
-                        for (c in 0 until gridSize) {
-                            val idx = r * gridSize + c
-                            if (dirtMask[idx]) {
-                                val cx = (c + 0.5f) * cellW
-                                val cy = (r + 0.5f) * cellH
-                                if (hypot(pos.x - cx, pos.y - cy) <= brushRadius * 1.25f) {
-                                    dirtMask[idx] = false
-                                }
-                            }
-                        }
-                    }
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onProgressStep(activeTool.speedMultiplier)
-                    repeat(6) {
-                        particles.add(
-                            DebrisParticle(
-                                x = pos.x,
-                                y = pos.y,
-                                vx = Random.nextFloat() * 10f - 5f,
-                                vy = Random.nextFloat() * -8f - 2f,
-                                alpha = 1f,
-                                color = particleColor,
-                                radius = Random.nextFloat() * 4.5f + 2f
-                            )
+
+                // Иконка активного инструмента рядом с пальцем
+                fingerPos?.let { pos ->
+                    if (toolRes != 0) {
+                        Image(
+                            painter = painterResource(id = toolRes),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(
+                                    x = (pos.x / 2.6f).dp.coerceIn(4.dp, 180.dp),
+                                    y = (pos.y / 2.6f).dp.coerceIn(4.dp, 95.dp)
+                                )
+                                .size(38.dp)
                         )
                     }
                 }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        if (artResId != 0) {
-            Image(
-                painter = painterResource(id = artResId),
-                contentDescription = item.artifact.name,
-                modifier = Modifier.size(180.dp),
-                contentScale = ContentScale.Fit
-            )
-        }
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val cellW = size.width / gridSize
-            val cellH = size.height / gridSize
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-
-            for (r in 0 until gridSize) {
-                for (c in 0 until gridSize) {
-                    if (dirtMask[r * gridSize + c]) {
-                        val left = c * cellW
-                        val top = r * cellH
-                        val distFromCenter = hypot(left + cellW / 2f - cx, top + cellH / 2f - cy)
-                        if (distFromCenter < size.minDimension * 0.43f) {
-                            when (item.activeDamage) {
-                                DamageType.DUST -> {
-                                    val baseColor = when (locationId) {
-                                        LocationId.SEA -> if ((r + c) % 2 == 0) Color(0xCC1B4332) else Color(0xBB2D6A4F)
-                                        LocationId.WINTER -> if ((r + c) % 2 == 0) Color(0xDCE0F7FA) else Color(0xCCB2EBF2)
-                                        else -> if ((r + c) % 2 == 0) Color(0xCC4E342E) else Color(0xBB6D4C41)
-                                    }
-                                    drawRoundRect(
-                                        color = baseColor,
-                                        topLeft = Offset(left, top),
-                                        size = Size(cellW + 2f, cellH + 2f)
-                                    )
-                                }
-                                DamageType.RUST -> {
-                                    val rustColor = if (locationId == LocationId.WINTER) Color(0xCC4DD0E1) else Color(0xCCBF360C)
-                                    drawCircle(
-                                        color = rustColor,
-                                        radius = cellW * 0.62f,
-                                        center = Offset(left + cellW / 2f, top + cellH / 2f)
-                                    )
-                                }
-                                DamageType.WIRING -> {
-                                    drawCircle(
-                                        color = Color(0xDD121212),
-                                        radius = cellW * 0.65f,
-                                        center = Offset(left + cellW / 2f, top + cellH / 2f)
-                                    )
-                                    if ((r + c) % 3 == 0) {
-                                        drawLine(
-                                            color = if (r % 2 == 0) Color(0xFFFF5252) else Color(0xFFFFB300),
-                                            start = Offset(left + 4f, top + 4f),
-                                            end = Offset(left + cellW - 2f, top + cellH - 4f),
-                                            strokeWidth = 3.5f,
-                                            cap = StrokeCap.Round
-                                        )
-                                    }
-                                }
-                                DamageType.CRACK -> {
-                                    drawLine(
-                                        color = Color(0xEE1A1A1A),
-                                        start = Offset(left, top),
-                                        end = Offset(left + cellW, top + cellH),
-                                        strokeWidth = 5f
-                                    )
-                                    drawLine(
-                                        color = Color(0x9900E5FF),
-                                        start = Offset(left + 2f, top),
-                                        end = Offset(left + cellW, top + cellH - 2f),
-                                        strokeWidth = 2f
-                                    )
-                                }
-                                DamageType.CALIB -> {
-                                    drawCircle(
-                                        color = Color(0x99AA00FF),
-                                        radius = cellW * 0.45f,
-                                        center = Offset(left + cellW / 2f, top + cellH / 2f),
-                                        style = Stroke(width = 3f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
-            if (item.usedHackJob && item.activeDamage == DamageType.WIRING && clearedRatio > 0.45f) {
-                drawRect(color = Color(0xFF1565C0), topLeft = Offset(cx - 26f, cy - 10f), size = Size(52f, 20f))
-                drawRect(color = Color(0xFF42A5F5), topLeft = Offset(cx - 26f, cy - 4f), size = Size(52f, 5f))
-            }
-
-            @Suppress("UNUSED_EXPRESSION")
-            tick
-            particles.forEach { p ->
-                drawCircle(
-                    color = p.color.copy(alpha = p.alpha.coerceIn(0f, 1f)),
-                    radius = p.radius,
-                    center = Offset(p.x, p.y)
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(8.dp)
-                .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp)
-        ) {
-            val pct = (clearedRatio * 100 / 0.88f).toInt().coerceIn(0, 100)
-            Text(
-                text = if (toolBroken) "⚠️ Инструмент сломан! Нажмите на него ниже для починки"
-                else "${item.activeDamage.getLocalizedDamageTitle(locationId)}: $pct%",
-                color = if (toolBroken) Color(0xFFFF5252) else Color(0xFF69F0AE),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+            LinearProgressIndicator(
+                progress = if (item.isCompleted) 1f else stageProgress,
+                color = if (item.isCompleted) Color(0xFF69F0AE) else Color(0xFF00E5FF),
+                trackColor = Color(0xFF26324D),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
             )
         }
     }
 }
 
+/**
+ * Мини-игра починки инструментов 1 и 2 уровней:
+ * Поймайте бегунок в зелёной зоне 3 раза, чтобы восстановить прочность инструмента.
+ */
 @Composable
 fun ToolRepairMiniGameModal(
     tool: OwnedToolState,
@@ -331,206 +275,113 @@ fun ToolRepairMiniGameModal(
     onDiscardTool: () -> Unit,
     onClose: () -> Unit
 ) {
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    val toolRes = remember(tool.spec.drawableName) {
-        context.resources.getIdentifier(tool.spec.drawableName, "drawable", context.packageName)
-    }
+    val toolRes = rememberDrawableRes(tool.spec.drawableName)
+    var cursorPos by remember { mutableFloatStateOf(0f) }
+    var movingRight by remember { mutableStateOf(true) }
+    var hits by remember { mutableIntStateOf(0) }
+    var feedbackText by remember { mutableStateOf("Нажмите «УДАР / НАСТРОЙКА», когда бегунок в зелёной зоне!") }
 
-    val stitchedPoints = remember { mutableStateListOf<Int>() }
-    val totalPoints = 6
+    val targetStart = 0.36f
+    val targetEnd = 0.64f
 
-    LaunchedEffect(stitchedPoints.size) {
-        if (stitchedPoints.size >= totalPoints) {
-            onFixed()
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(16L)
+            val speed = 0.022f + hits * 0.004f
+            if (movingRight) {
+                cursorPos += speed
+                if (cursorPos >= 1f) {
+                    cursorPos = 1f
+                    movingRight = false
+                }
+            } else {
+                cursorPos -= speed
+                if (cursorPos <= 0f) {
+                    cursorPos = 0f
+                    movingRight = true
+                }
+            }
         }
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.84f)),
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.84f)),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF131B2E))
-                .border(1.5.dp, Color(0xFF00E5FF), RoundedCornerShape(18.dp))
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121A2E)),
+            border = BorderStroke(2.dp, Color(0xFF00E5FF)),
+            modifier = Modifier.fillMaxWidth(0.86f)
         ) {
-            Text(
-                text = "🧵 ${tool.spec.fixActionLabel}: ${tool.spec.name}",
-                color = Color(0xFFFFD54F),
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
-            )
-            Text(
-                text = "Проведите пальцем по всем 6 точкам разрыва/износа, чтобы восстановить инструмент!",
-                color = Color.LightGray,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(210.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF0B101C))
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, _ ->
-                            change.consume()
-                            val w = size.width.toFloat()
-                            val h = size.height.toFloat()
-                            for (i in 0 until totalPoints) {
-                                if (i !in stitchedPoints) {
-                                    val px = w * (0.25f + (i % 2) * 0.5f)
-                                    val py = h * (0.22f + (i / 2) * 0.28f)
-                                    if (hypot(change.position.x - px, change.position.y - py) <= 45f) {
-                                        stitchedPoints.add(i)
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures { pos ->
-                            val w = size.width.toFloat()
-                            val h = size.height.toFloat()
-                            for (i in 0 until totalPoints) {
-                                if (i !in stitchedPoints) {
-                                    val px = w * (0.25f + (i % 2) * 0.5f)
-                                    val py = h * (0.22f + (i / 2) * 0.28f)
-                                    if (hypot(pos.x - px, pos.y - py) <= 55f) {
-                                        stitchedPoints.add(i)
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                }
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (toolRes != 0) {
-                    Image(
-                        painter = painterResource(id = toolRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(135.dp),
-                        alpha = 0.85f
-                    )
+                    Image(painter = painterResource(id = toolRes), contentDescription = null, modifier = Modifier.size(64.dp))
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("🔧 Починка: ${tool.spec.name}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Text("Этапы починки: $hits / 3", color = Color(0xFF69F0AE), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(feedbackText, color = Color(0xFFFFD54F), fontSize = 11.sp, textAlign = TextAlign.Center)
+                Spacer(modifier = Modifier.height(14.dp))
 
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    drawLine(
-                        color = Color(0xFFFF5252),
-                        start = Offset(w * 0.5f, h * 0.16f),
-                        end = Offset(w * 0.5f, h * 0.84f),
-                        strokeWidth = 5f,
-                        cap = StrokeCap.Round
-                    )
-
-                    for (i in 0 until totalPoints) {
-                        val px = w * (0.25f + (i % 2) * 0.5f)
-                        val py = h * (0.22f + (i / 2) * 0.28f)
-                        val done = i in stitchedPoints
-                        drawCircle(
-                            color = if (done) Color(0xFF00E676) else Color(0xFFFFAB00),
-                            radius = 16f,
-                            center = Offset(px, py)
+                // Шкала с зелёной зоной и бегунком
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF26324D))
+                        .border(1.dp, Color.Gray, RoundedCornerShape(8.dp))
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val w = size.width
+                        val h = size.height
+                        drawRect(
+                            color = Color(0xFF00C853).copy(alpha = 0.55f),
+                            topLeft = Offset(w * targetStart, 0f),
+                            size = androidx.compose.ui.geometry.Size(w * (targetEnd - targetStart), h)
                         )
-                        if (done) {
-                            drawLine(
-                                color = Color(0xFF00E5FF),
-                                start = Offset(w * 0.25f, py),
-                                end = Offset(w * 0.75f, py),
-                                strokeWidth = 5f,
-                                cap = StrokeCap.Round
-                            )
-                        }
+                        val cx = w * cursorPos
+                        drawRect(
+                            color = Color(0xFFFFEE58),
+                            topLeft = Offset((cx - 5f).coerceIn(0f, w - 10f), 0f),
+                            size = androidx.compose.ui.geometry.Size(10f, h)
+                        )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Text("Прогресс: ${stitchedPoints.size} / $totalPoints", color = Color(0xFF69F0AE), fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(14.dp))
                 Button(
-                    onClick = onDiscardTool,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000)),
-                    modifier = Modifier.weight(1f)
+                    onClick = {
+                        if (cursorPos in targetStart..targetEnd) {
+                            hits += 1
+                            if (hits >= 3) {
+                                onFixed()
+                            } else {
+                                feedbackText = "✅ Точно! Осталось ещё ${3 - hits} попадания!"
+                            }
+                        } else {
+                            feedbackText = "❌ Мимо зелёной зоны! Попробуйте поймать центр."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    modifier = Modifier.fillMaxWidth().height(42.dp)
                 ) {
-                    Text("Выкинуть", fontSize = 11.sp)
+                    Text(tool.spec.fixActionLabel.uppercase(), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                 }
-                TextButton(onClick = onClose, modifier = Modifier.weight(1f)) {
-                    Text("Отмена", color = Color.LightGray)
-                }
-            }
-        }
-    }
-}
 
-@Composable
-fun AmbientLocationOverlay(locationId: LocationId, isAnimatedBg: Boolean) {
-    val infiniteTransition = rememberInfiniteTransition(label = "weather")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "phase"
-    )
-
-    val particleCount = if (isAnimatedBg) 34 else 14
-
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        for (i in 0 until particleCount) {
-            val seedX = ((i * 73) % 100) / 100f
-            val seedSpeed = 0.6f + ((i * 19) % 10) / 10f
-            val progress = (phase * seedSpeed + (i * 0.13f)) % 1f
-
-            when (locationId) {
-                LocationId.WINTER -> {
-                    val x = w * seedX + sin(progress * 6.28f + i) * 24f
-                    val y = h * progress
-                    drawCircle(
-                        color = Color.White.copy(alpha = if (isAnimatedBg) 0.75f else 0.4f),
-                        radius = (i % 3 + 2).toFloat(),
-                        center = Offset(x, y)
-                    )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onDiscardTool, modifier = Modifier.weight(1f)) {
+                        Text("Выбросить", color = Color(0xFFFF5252), fontSize = 11.sp)
+                    }
+                    OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) {
+                        Text("Закрыть", color = Color.LightGray, fontSize = 11.sp)
+                    }
                 }
-                LocationId.SEA -> {
-                    val x = w * seedX + cos(progress * 6.28f + i) * 18f
-                    val y = h * (1f - progress)
-                    drawCircle(
-                        color = Color(0xFF80DEEA).copy(alpha = if (isAnimatedBg) 0.55f else 0.25f),
-                        radius = (i % 4 + 2).toFloat(),
-                        center = Offset(x, y),
-                        style = Stroke(width = 1.5f)
-                    )
-                }
-                LocationId.SPACE -> {
-                    val x = w * seedX
-                    val y = h * progress
-                    drawCircle(
-                        color = (if (i % 2 == 0) Color(0xFF00E5FF) else Color(0xFFE040FB))
-                            .copy(alpha = if (isAnimatedBg) 0.65f else 0.3f),
-                        radius = (i % 2 + 1.5f),
-                        center = Offset(x, y)
-                    )
-                }
-                else -> {}
             }
         }
     }
