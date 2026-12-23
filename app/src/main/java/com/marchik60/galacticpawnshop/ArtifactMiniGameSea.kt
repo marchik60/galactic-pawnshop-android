@@ -28,6 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
+private data class SeaBarnacleNode(
+    val id: Int,
+    val pos: Offset
+)
+
 @Composable
 fun SeaArtifactMiniGame(
     item: RepairItemInstance,
@@ -39,16 +44,17 @@ fun SeaArtifactMiniGame(
     onStageComplete: () -> Unit
 ) {
     val damage = item.activeDamage
+    val totalBarnacles = 5
     var progress by remember(item.uid, damage) { mutableFloatStateOf(0f) }
     var completed by remember(item.uid, damage) { mutableStateOf(false) }
 
     val barnacles = remember(item.uid, damage) {
         mutableStateListOf(
-            Offset(0.20f, 0.30f),
-            Offset(0.76f, 0.32f),
-            Offset(0.52f, 0.48f),
-            Offset(0.28f, 0.74f),
-            Offset(0.72f, 0.72f)
+            SeaBarnacleNode(0, Offset(0.24f, 0.28f)),
+            SeaBarnacleNode(1, Offset(0.76f, 0.28f)),
+            SeaBarnacleNode(2, Offset(0.50f, 0.46f)),
+            SeaBarnacleNode(3, Offset(0.26f, 0.64f)),
+            SeaBarnacleNode(4, Offset(0.74f, 0.64f))
         )
     }
 
@@ -111,6 +117,9 @@ fun SeaArtifactMiniGame(
     ) {
         val w = maxWidth
         val h = maxHeight
+        val nodeSize = 36.dp
+        val maxX = (w - nodeSize - 8.dp).coerceAtLeast(8.dp)
+        val maxY = (h - nodeSize - 34.dp).coerceAtLeast(8.dp)
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width * 0.5f, size.height * 0.5f)
@@ -154,26 +163,30 @@ fun SeaArtifactMiniGame(
         }
 
         if (!completed && (damage == DamageType.RUST || damage == DamageType.CRACK)) {
-            barnacles.forEach { pt ->
+            barnacles.forEach { node ->
+                val left = (w * node.pos.x - nodeSize / 2).coerceIn(8.dp, maxX)
+                val top = (h * node.pos.y - nodeSize / 2).coerceIn(8.dp, maxY)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .offset(x = w * pt.x - 16.dp, y = h * pt.y - 16.dp)
-                        .size(32.dp)
+                        .align(Alignment.TopStart)
+                        .offset(x = left, y = top)
+                        .size(nodeSize)
                         .clip(CircleShape)
                         .background(Color(0xFF8D6E63))
                         .border(1.5.dp, Color(0xFF80DEEA), CircleShape)
                         .clickable(enabled = !toolBroken) {
-                            barnacles.remove(pt)
-                            onProgressStep(activeTool.speedMultiplier)
-                            progress = ((5 - barnacles.size) / 5f).coerceIn(0f, 1f)
-                            if (barnacles.isEmpty()) {
-                                completed = true
-                                onStageComplete()
+                            if (barnacles.remove(node)) {
+                                onProgressStep(activeTool.speedMultiplier)
+                                progress = ((totalBarnacles - barnacles.size).toFloat() / totalBarnacles).coerceIn(0f, 1f)
+                                if (barnacles.isEmpty()) {
+                                    completed = true
+                                    onStageComplete()
+                                }
                             }
                         }
                 ) {
-                    Text("🐚", fontSize = 14.sp)
+                    Text("🐚", fontSize = 15.sp)
                 }
             }
         }
@@ -194,9 +207,10 @@ fun SeaArtifactMiniGame(
             }
         }
 
+        val clearedCount = (totalBarnacles - barnacles.size).coerceIn(0, totalBarnacles)
         Text(
             text = if (completed) "✨ Очищено"
-            else if (damage == DamageType.RUST || damage == DamageType.CRACK) "Наросты: ${5 - barnacles.size}/5"
+            else if (damage == DamageType.RUST || damage == DamageType.CRACK) "Наросты: $clearedCount/$totalBarnacles"
             else "Гидро-мойка ${(progress * 100).roundToInt()}%",
             color = Color(0xFFE0F7FA),
             fontSize = 10.sp,
