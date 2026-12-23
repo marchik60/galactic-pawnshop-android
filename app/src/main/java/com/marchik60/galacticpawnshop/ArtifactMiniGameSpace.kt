@@ -29,7 +29,11 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.random.Random
+
+private data class SpaceRepairNode(
+    val id: Int,
+    val pos: Offset
+)
 
 @Composable
 fun SpaceArtifactMiniGame(
@@ -42,21 +46,20 @@ fun SpaceArtifactMiniGame(
     onStageComplete: () -> Unit
 ) {
     val damage = item.activeDamage
+    val totalNodes = 5
     var progress by remember(item.uid, damage) { mutableFloatStateOf(0f) }
     var completed by remember(item.uid, damage) { mutableStateOf(false) }
 
-    // Для RUST/CRACK — орбитальные узлы/трещины для сбивания
     val nodes = remember(item.uid, damage) {
         mutableStateListOf(
-            Offset(0.22f, 0.28f),
-            Offset(0.78f, 0.26f),
-            Offset(0.50f, 0.52f),
-            Offset(0.25f, 0.76f),
-            Offset(0.76f, 0.74f)
+            SpaceRepairNode(0, Offset(0.24f, 0.28f)),
+            SpaceRepairNode(1, Offset(0.76f, 0.28f)),
+            SpaceRepairNode(2, Offset(0.50f, 0.46f)),
+            SpaceRepairNode(3, Offset(0.26f, 0.64f)),
+            SpaceRepairNode(4, Offset(0.74f, 0.64f))
         )
     }
 
-    // Для CALIB — дрейфующий резонанс
     var calibHold by remember(item.uid, damage) { mutableFloatStateOf(0f) }
     var cursorX by remember(item.uid, damage) { mutableFloatStateOf(0.5f) }
     val targetX = remember(item.uid, damage) { 0.5f }
@@ -145,8 +148,10 @@ fun SpaceArtifactMiniGame(
     ) {
         val w = maxWidth
         val h = maxHeight
+        val nodeSize = 36.dp
+        val maxX = (w - nodeSize - 8.dp).coerceAtLeast(8.dp)
+        val maxY = (h - nodeSize - 34.dp).coerceAtLeast(8.dp)
 
-        // Голографическая сетка орбитального верстака
         Canvas(modifier = Modifier.fillMaxSize()) {
             val step = 28.dp.toPx()
             val gridColor = Color(0xFF00E5FF).copy(alpha = 0.08f)
@@ -199,12 +204,15 @@ fun SpaceArtifactMiniGame(
         }
 
         if (!completed && (damage == DamageType.RUST || damage == DamageType.CRACK)) {
-            nodes.forEach { pt ->
+            nodes.forEach { node ->
+                val left = (w * node.pos.x - nodeSize / 2).coerceIn(8.dp, maxX)
+                val top = (h * node.pos.y - nodeSize / 2).coerceIn(8.dp, maxY)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .offset(x = w * pt.x - 16.dp, y = h * pt.y - 16.dp)
-                        .size(32.dp)
+                        .align(Alignment.TopStart)
+                        .offset(x = left, y = top)
+                        .size(nodeSize)
                         .clip(CircleShape)
                         .background(
                             if (damage == DamageType.RUST) Color(0xFFFF6D00).copy(alpha = 0.9f)
@@ -212,16 +220,17 @@ fun SpaceArtifactMiniGame(
                         )
                         .border(1.5.dp, Color(0xFFFFD54F), CircleShape)
                         .clickable(enabled = !toolBroken) {
-                            nodes.remove(pt)
-                            onProgressStep(activeTool.speedMultiplier)
-                            progress = ((5 - nodes.size) / 5f).coerceIn(0f, 1f)
-                            if (nodes.isEmpty()) {
-                                completed = true
-                                onStageComplete()
+                            if (nodes.remove(node)) {
+                                onProgressStep(activeTool.speedMultiplier)
+                                progress = ((totalNodes - nodes.size).toFloat() / totalNodes).coerceIn(0f, 1f)
+                                if (nodes.isEmpty()) {
+                                    completed = true
+                                    onStageComplete()
+                                }
                             }
                         }
                 ) {
-                    Text(if (damage == DamageType.RUST) "⚡" else "🛡", fontSize = 13.sp)
+                    Text(if (damage == DamageType.RUST) "⚡" else "🛡", fontSize = 14.sp)
                 }
             }
         }
@@ -242,10 +251,11 @@ fun SpaceArtifactMiniGame(
             }
         }
 
+        val clearedCount = (totalNodes - nodes.size).coerceIn(0, totalNodes)
         Text(
             text = when {
                 completed -> "✨ 100%"
-                damage == DamageType.RUST || damage == DamageType.CRACK -> "Узлы: ${5 - nodes.size}/5"
+                damage == DamageType.RUST || damage == DamageType.CRACK -> "Узлы: $clearedCount/$totalNodes"
                 damage == DamageType.CALIB -> "Удерживайте центр • ${(progress * 100).roundToInt()}%"
                 else -> "Лазер-очистка ${(progress * 100).roundToInt()}%"
             },
