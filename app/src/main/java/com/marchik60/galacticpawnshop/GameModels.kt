@@ -63,6 +63,7 @@ enum class ItemRarity(val title: String, val colorHex: Long) {
 data class ToolSpec(
     val id: String,
     val name: String,
+    val locationId: LocationId,
     val damageType: DamageType,
     val level: Int,
     val drawableName: String,
@@ -72,8 +73,7 @@ data class ToolSpec(
     val speedMultiplier: Float,
     val brokenLabel: String,
     val fixActionLabel: String,
-    val description: String,
-    val isUnbreakable: Boolean = false
+    val description: String
 )
 
 data class OwnedToolState(
@@ -93,6 +93,8 @@ data class LocationSpec(
     val animBgs: List<String>,
     val junkyardBg: String,
     val junkyardTitle: String,
+    val guardDrawable: String,
+    val guardTitle: String,
     val laptopDrawable: String,
     val policeDrawable: String,
     val policeTitle: String,
@@ -151,6 +153,7 @@ data class HallVisitor(
     val minBudget: Int = 0,
     val maxBudget: Int = 0,
     var orderAccepted: Boolean = false,
+    val isFromWarehouse: Boolean = false,
     val targetListingUid: String? = null,
     val targetItemName: String? = null,
     val buyerOfferPrice: Int = 0
@@ -177,14 +180,14 @@ data class GameStatistics(
 )
 
 class GamePrefsStorage(context: Context) {
-    private val prefs = context.getSharedPreferences("galactic_pawnshop_v6", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("galactic_pawnshop_v7", Context.MODE_PRIVATE)
 
     var credits: Int
-        get() = prefs.getInt("credits", 1200)
+        get() = prefs.getInt("credits", 1500)
         set(v) = prefs.edit().putInt("credits", v).apply()
 
     var crystals: Int
-        get() = prefs.getInt("crystals", 12)
+        get() = prefs.getInt("crystals", 15)
         set(v) = prefs.edit().putInt("crystals", v).apply()
 
     var level: Int
@@ -202,6 +205,10 @@ class GamePrefsStorage(context: Context) {
     var maxEnergy: Int
         get() = prefs.getInt("max_energy", 5)
         set(v) = prefs.edit().putInt("max_energy", v).apply()
+
+    var isVip: Boolean
+        get() = prefs.getBoolean("is_vip", false)
+        set(v) = prefs.edit().putBoolean("is_vip", v).apply()
 
     var selectedBg: String
         get() = prefs.getString("selected_bg", "bg_pawnshop_01") ?: "bg_pawnshop_01"
