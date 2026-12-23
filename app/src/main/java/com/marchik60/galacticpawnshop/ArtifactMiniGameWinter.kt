@@ -27,6 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
+private data class WinterShardNode(
+    val id: Int,
+    val pos: Offset
+)
+
 @Composable
 fun WinterArtifactMiniGame(
     item: RepairItemInstance,
@@ -38,16 +43,17 @@ fun WinterArtifactMiniGame(
     onStageComplete: () -> Unit
 ) {
     val damage = item.activeDamage
+    val totalShards = 5
     var progress by remember(item.uid, damage) { mutableFloatStateOf(0f) }
     var completed by remember(item.uid, damage) { mutableStateOf(false) }
 
     val iceShards = remember(item.uid, damage) {
         mutableStateListOf(
-            Offset(0.24f, 0.28f),
-            Offset(0.75f, 0.28f),
-            Offset(0.50f, 0.50f),
-            Offset(0.26f, 0.75f),
-            Offset(0.74f, 0.75f)
+            WinterShardNode(0, Offset(0.24f, 0.28f)),
+            WinterShardNode(1, Offset(0.76f, 0.28f)),
+            WinterShardNode(2, Offset(0.50f, 0.46f)),
+            WinterShardNode(3, Offset(0.26f, 0.64f)),
+            WinterShardNode(4, Offset(0.74f, 0.64f))
         )
     }
 
@@ -103,6 +109,9 @@ fun WinterArtifactMiniGame(
     ) {
         val w = maxWidth
         val h = maxHeight
+        val nodeSize = 36.dp
+        val maxX = (w - nodeSize - 8.dp).coerceAtLeast(8.dp)
+        val maxY = (h - nodeSize - 34.dp).coerceAtLeast(8.dp)
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (warmthTrail.size > 1) {
@@ -132,26 +141,30 @@ fun WinterArtifactMiniGame(
         }
 
         if (!completed && (damage == DamageType.RUST || damage == DamageType.CRACK)) {
-            iceShards.forEach { pt ->
+            iceShards.forEach { shard ->
+                val left = (w * shard.pos.x - nodeSize / 2).coerceIn(8.dp, maxX)
+                val top = (h * shard.pos.y - nodeSize / 2).coerceIn(8.dp, maxY)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .offset(x = w * pt.x - 16.dp, y = h * pt.y - 16.dp)
-                        .size(32.dp)
+                        .align(Alignment.TopStart)
+                        .offset(x = left, y = top)
+                        .size(nodeSize)
                         .clip(CircleShape)
                         .background(Color(0xFF4FC3F7).copy(alpha = 0.9f))
                         .border(1.5.dp, Color(0xFFFFD54F), CircleShape)
                         .clickable(enabled = !toolBroken) {
-                            iceShards.remove(pt)
-                            onProgressStep(activeTool.speedMultiplier)
-                            progress = ((5 - iceShards.size) / 5f).coerceIn(0f, 1f)
-                            if (iceShards.isEmpty()) {
-                                completed = true
-                                onStageComplete()
+                            if (iceShards.remove(shard)) {
+                                onProgressStep(activeTool.speedMultiplier)
+                                progress = ((totalShards - iceShards.size).toFloat() / totalShards).coerceIn(0f, 1f)
+                                if (iceShards.isEmpty()) {
+                                    completed = true
+                                    onStageComplete()
+                                }
                             }
                         }
                 ) {
-                    Text("❄️", fontSize = 13.sp)
+                    Text("❄️", fontSize = 14.sp)
                 }
             }
         }
@@ -172,9 +185,10 @@ fun WinterArtifactMiniGame(
             }
         }
 
+        val clearedCount = (totalShards - iceShards.size).coerceIn(0, totalShards)
         Text(
             text = if (completed) "✨ Готово"
-            else if (damage == DamageType.RUST || damage == DamageType.CRACK) "Лёд: ${5 - iceShards.size}/5"
+            else if (damage == DamageType.RUST || damage == DamageType.CRACK) "Лёд: $clearedCount/$totalShards"
             else "Растопка ${(progress * 100).roundToInt()}%",
             color = Color(0xFFFFF8E1),
             fontSize = 10.sp,
