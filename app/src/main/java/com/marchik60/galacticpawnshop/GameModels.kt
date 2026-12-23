@@ -74,7 +74,9 @@ data class ToolSpec(
     val brokenLabel: String,
     val fixActionLabel: String,
     val description: String
-)
+) {
+    val isInfinite: Boolean get() = level >= 3
+}
 
 data class OwnedToolState(
     val spec: ToolSpec,
