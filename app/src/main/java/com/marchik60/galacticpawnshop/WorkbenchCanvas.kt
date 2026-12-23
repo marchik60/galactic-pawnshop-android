@@ -269,12 +269,8 @@ fun RealisticWorkbenchStage(
 }
 
 /**
- * 5 уникальных мини-игр для восстановления инструментов (по типу DamageType):
- * 1. DUST   — Быстрое отряхивание/промывка свайпами по инструменту
- * 2. RUST   — Заточка кромки (сбить 5 зазубрин на инструменте)
- * 3. WIRING — Калибровка напряжения (удерживать нагрев и отпустить в зелёной зоне)
- * 4. CRACK  — Продувка/накачка давления быстрыми тапами до 100%
- * 5. CALIB  — Наведение резкости/фокуса ползунком диоптрий
+ * 5 уникальных мини-игр для восстановления инструментов (по типу DamageType)
+ * + кнопка «Пропустить мини-игру (Реклама)» внизу каждого окна.
  */
 @Composable
 fun ToolRepairMiniGameModal(
@@ -311,6 +307,22 @@ fun ToolRepairMiniGameModal(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
+
+                // Кнопка пропуска мини-игры за рекламу
+                Button(
+                    onClick = onFixed,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
+                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                ) {
+                    Text(
+                        text = "📺 Пропустить мини-игру (Реклама)",
+                        color = Color.Black,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onDiscardTool, modifier = Modifier.weight(1f)) {
                         Text("Выбросить", color = Color(0xFFFF5252), fontSize = 11.sp)
