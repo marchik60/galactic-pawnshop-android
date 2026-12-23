@@ -258,7 +258,12 @@ private fun SeaPhaseBarGame(
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         SeaHeader("Батискаф-фаза • ${(progress * 100).roundToInt()}%", artRes, toolRes, toolBroken)
-        LinearProgressIndicator(progress = progress, color = Color(0xFF00E5FF), modifier = Modifier.fillMaxWidth().height(8.dp))
+        GameProgressBar(
+            progress = progress,
+            color = Color(0xFF00E5FF),
+            trackColor = Color(0xFF102A43),
+            modifier = Modifier.fillMaxWidth().height(8.dp)
+        )
         Box(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF102A43))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(0.3f).align(Alignment.Center).background(Color(0xFF69F0AE).copy(0.35f)))
             Box(Modifier.fillMaxHeight().fillMaxWidth(0.08f).offset(x = (pos * 210f).dp).background(Color.White))
