@@ -65,6 +65,28 @@ fun SpaceArtifactMiniGame(
 }
 
 @Composable
+private fun SpaceProgressBar(
+    progress: Float,
+    color: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(trackColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(clamped)
+                .background(color)
+        )
+    }
+}
+
+@Composable
 private fun SpaceHeader(title: String, artRes: Int, toolRes: Int, broken: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -393,7 +415,7 @@ private fun SpaceOrbitCalibGame(
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         SpaceHeader("Резонанс-радар • ${(hold * 100).roundToInt()}%", artRes, toolRes, toolBroken)
-        GameProgressBar(
+        SpaceProgressBar(
             progress = hold,
             color = Color(0xFF69F0AE),
             trackColor = Color(0xFF1E2A44),
