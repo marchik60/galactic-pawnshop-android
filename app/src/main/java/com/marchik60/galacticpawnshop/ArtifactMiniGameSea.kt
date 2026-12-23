@@ -39,7 +39,7 @@ fun SeaArtifactMiniGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onCloseFullScreen: () -> Unit,
+    onCloseFullScreen: (() -> Unit)? = null,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -61,7 +61,7 @@ private fun SeaHydroWashGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -186,7 +186,7 @@ private fun SeaSonarScrapGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -284,7 +284,7 @@ private fun SeaBioCapillaryGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -403,7 +403,7 @@ private fun SeaPearlSealGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -503,7 +503,7 @@ private fun SeaEchoWaveGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
