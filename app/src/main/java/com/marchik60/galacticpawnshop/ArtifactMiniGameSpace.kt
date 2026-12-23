@@ -53,7 +53,7 @@ internal fun ModernMiniGameHud(
     toolRes: Int,
     broken: Boolean,
     combo: Int = 1,
-    onClose: () -> Unit
+    onClose: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -132,16 +132,18 @@ internal fun ModernMiniGameHud(
                             .padding(4.dp)
                     )
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.1f))
-                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                        .clickable { onClose() }
-                ) {
-                    Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (onClose != null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                            .clickable { onClose() }
+                    ) {
+                        Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
                 }
             }
         }
@@ -172,7 +174,7 @@ fun SpaceArtifactMiniGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onCloseFullScreen: () -> Unit,
+    onCloseFullScreen: (() -> Unit)? = null,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -194,7 +196,7 @@ private fun SpacePlasmaCleanGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -328,7 +330,7 @@ private fun SpaceIonPolishGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -435,7 +437,7 @@ private fun SpaceLaserPrismGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -531,11 +533,10 @@ private fun SpaceLaserWeldGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
-    // Контрольные точки плазменного разлома в нормализованных координатах (0..1)
     val nodes = remember(item.uid, item.activeDamage) {
         listOf(
             Offset(0.16f, 0.72f),
@@ -618,7 +619,6 @@ private fun SpaceLaserWeldGame(
                 Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(235.dp), alpha = 0.55f)
             }
             Canvas(Modifier.fillMaxSize()) {
-                // Незаваренная часть трещины
                 for (i in 0 until nodes.size - 1) {
                     val p1 = Offset(nodes[i].x * size.width, nodes[i].y * size.height)
                     val p2 = Offset(nodes[i + 1].x * size.width, nodes[i + 1].y * size.height)
@@ -631,7 +631,6 @@ private fun SpaceLaserWeldGame(
                         cap = StrokeCap.Round
                     )
                 }
-                // Целевая точка для ведения пальцем
                 nodes.getOrNull(weldedIndex + 1)?.let { next ->
                     val c = Offset(next.x * size.width, next.y * size.height)
                     drawCircle(Color(0xFF00E5FF).copy(alpha = 0.35f), radius = 38f, center = c)
@@ -656,7 +655,7 @@ private fun SpaceGyroSyncGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
