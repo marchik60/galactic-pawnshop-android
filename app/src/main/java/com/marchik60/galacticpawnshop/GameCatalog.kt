@@ -2,37 +2,85 @@ package com.marchik60.galacticpawnshop
 
 object GameCatalog {
 
-    // 1 ур. хватает на 2-3 артефакта (~38 тиков), 2 ур. на 5-6 артефактов (~85 тиков), 3 ур. (премиум) — не ломается вообще
-    val tools: List<ToolSpec> = listOf(
-        // 1. Очистка и пыль
-        ToolSpec("clean_1", "Старая тряпка", DamageType.DUST, 1, "tool_clean_1", 120, 0, 38, 1.0f, "ПОРВАНА", "Зашить дырку", "Базовая ветошь. Хватает на 2–3 артефакта."),
-        ToolSpec("clean_2", "Турбо-щётка", DamageType.DUST, 2, "tool_clean_2", 1100, 4, 85, 1.65f, "ОБЛЫСЕЛА", "Перебить ворс", "Механическая щётка. Ресурс на 5–6 артефактов."),
-        ToolSpec("clean_3", "Пылесос «Вихрь»", DamageType.DUST, 3, "tool_clean_3", 3400, 22, 99999, 2.5f, "", "", "Ионный очиститель. Вечный премиум-инструмент!", isUnbreakable = true),
+    // Свои инструменты для каждой локации. Все инструменты могут ломаться и чиниться мини-игрой.
+    val spaceTools: List<ToolSpec> = listOf(
+        ToolSpec("sp_clean_1", "Старая тряпка", LocationId.SPACE, DamageType.DUST, 1, "tool_clean_1", 120, 0, 38, 1.0f, "ПОРВАНА", "Зашить дырку", "Космо-ветошь. Ресурс на 2–3 артефакта."),
+        ToolSpec("sp_clean_2", "Турбо-щётка", LocationId.SPACE, DamageType.DUST, 2, "tool_clean_2", 1100, 4, 85, 1.65f, "ОБЛЫСЕЛА", "Перебить ворс", "Орбитальная щётка. Ресурс на 5–6 вещей."),
+        ToolSpec("sp_clean_3", "Пылесос «Вихрь»", LocationId.SPACE, DamageType.DUST, 3, "tool_clean_3", 3400, 22, 160, 2.5f, "ЗАБИТ ФИЛЬТР", "Продуть турбину", "Ионный очиститель. Высокий ресурс (~12 вещей)."),
 
-        // 2. Ржавчина и налёт
-        ToolSpec("rust_1", "Кордщётка", DamageType.RUST, 1, "tool_rust_1", 200, 0, 38, 1.0f, "ЗАТУПИЛАСЬ", "Заточить зубья", "Сдирает ржавчину и лёд. Хватает на 2–3 вещи."),
-        ToolSpec("rust_2", "Шлифмашинка", DamageType.RUST, 2, "tool_rust_2", 1400, 6, 85, 1.7f, "СТЁРТА", "Сменить диск", "Дисковая шлифовка. Ресурс на 5–6 артефактов."),
-        ToolSpec("rust_3", "УЗ-скребок", DamageType.RUST, 3, "tool_rust_3", 4100, 28, 99999, 2.6f, "", "", "Ультразвуковой скребок. Не ломается никогда!", isUnbreakable = true),
+        ToolSpec("sp_rust_1", "Кордщётка", LocationId.SPACE, DamageType.RUST, 1, "tool_rust_1", 200, 0, 38, 1.0f, "ЗАТУПИЛАСЬ", "Заточить зубья", "Сдирает нагар с обшивки. Ресурс на 2–3 вещи."),
+        ToolSpec("sp_rust_2", "Шлифмашинка", LocationId.SPACE, DamageType.RUST, 2, "tool_rust_2", 1400, 6, 85, 1.7f, "СТЁРТА", "Сменить диск", "Дисковая шлифовка. Ресурс на 5–6 вещей."),
+        ToolSpec("sp_rust_3", "УЗ-скребок", LocationId.SPACE, DamageType.RUST, 3, "tool_rust_3", 4100, 28, 160, 2.6f, "СБИТ КВАРЦ", "Настроить излучатель", "Ультразвуковой скребок. Высокий ресурс."),
 
-        // 3. Пайка и электроника
-        ToolSpec("solder_1", "Паяльник 40Вт", DamageType.WIRING, 1, "tool_solder_1", 260, 0, 40, 1.0f, "ПЕРЕГОРЕЛ", "Заменить жало", "Простой паяльник. Хватает на 2–3 платы."),
-        ToolSpec("solder_2", "Паяльная станция", DamageType.WIRING, 2, "tool_solder_2", 1750, 9, 90, 1.75f, "СБОЙ НАГРЕВА", "Перепаять спираль", "Точный прогрев. Ресурс на 5–6 артефактов."),
-        ToolSpec("solder_3", "Лазер-паяльник", DamageType.WIRING, 3, "tool_solder_3", 4900, 34, 99999, 2.7f, "", "", "Микро-лазер. Вечный премиум-инструмент!", isUnbreakable = true),
+        ToolSpec("sp_solder_1", "Паяльник 40Вт", LocationId.SPACE, DamageType.WIRING, 1, "tool_solder_1", 260, 0, 40, 1.0f, "ПЕРЕГОРЕЛ", "Заменить жало", "Простой паяльник. Хватает на 2–3 платы."),
+        ToolSpec("sp_solder_2", "Паяльная станция", LocationId.SPACE, DamageType.WIRING, 2, "tool_solder_2", 1750, 9, 90, 1.75f, "СБОЙ НАГРЕВА", "Перепаять спираль", "Точный прогрев плат. Ресурс на 5–6 вещей."),
+        ToolSpec("sp_solder_3", "Лазер-паяльник", LocationId.SPACE, DamageType.WIRING, 3, "tool_solder_3", 4900, 34, 160, 2.7f, "РАСФОКУС", "Откалибровать линзу", "Микро-лазер. Сверхбыстрая пайка."),
 
-        // 4. Сварка и трещины
-        ToolSpec("weld_1", "Суперклей", DamageType.CRACK, 1, "tool_weld_1", 160, 0, 35, 1.0f, "ЗАСОХ", "Прочистить носик", "Схватывает трещины. Хватает на 2–3 вещи."),
-        ToolSpec("weld_2", "Инвертор сварки", DamageType.CRACK, 2, "tool_weld_2", 1950, 11, 85, 1.7f, "НЕТ ЭЛЕКТРОДОВ", "Зарядить катушку", "Надёжная сварка. Ресурс на 5–6 артефактов."),
-        ToolSpec("weld_3", "Синтезатор", DamageType.CRACK, 3, "tool_weld_3", 5400, 38, 99999, 2.6f, "", "", "Атомный синтез. Не ломается никогда!", isUnbreakable = true),
+        ToolSpec("sp_weld_1", "Суперклей", LocationId.SPACE, DamageType.CRACK, 1, "tool_weld_1", 160, 0, 35, 1.0f, "ЗАСОХ", "Прочистить носик", "Схватывает трещины. Хватает на 2–3 вещи."),
+        ToolSpec("sp_weld_2", "Инвертор сварки", LocationId.SPACE, DamageType.CRACK, 2, "tool_weld_2", 1950, 11, 85, 1.7f, "НЕТ ЭЛЕКТРОДОВ", "Зарядить катушку", "Надёжная сварка корпуса. Ресурс на 5–6 вещей."),
+        ToolSpec("sp_weld_3", "Синтезатор", LocationId.SPACE, DamageType.CRACK, 3, "tool_weld_3", 5400, 38, 160, 2.6f, "ПЕРЕГРЕВ ЯДРА", "Охладить контур", "Атомный синтез брони. Высокий ресурс."),
 
-        // 5. Калибровка и оптика
-        ToolSpec("calib_1", "Карманная лупа", DamageType.CALIB, 1, "tool_calib_1", 220, 0, 40, 1.0f, "ПОЦАРАПАНА", "Отполировать стекло", "Для тонкой настройки. Хватает на 2–3 вещи."),
-        ToolSpec("calib_2", "Кварц-калибратор", DamageType.CALIB, 2, "tool_calib_2", 1600, 8, 90, 1.7f, "РАССТРОЕН", "Настроить камертон", "Резонансная настройка. Ресурс на 5–6 вещей."),
-        ToolSpec("calib_3", "Хроно-резонатор", DamageType.CALIB, 3, "tool_calib_3", 4700, 32, 99999, 2.6f, "", "", "Абсолютная точность. Вечный инструмент!", isUnbreakable = true)
+        ToolSpec("sp_calib_1", "Карманная лупа", LocationId.SPACE, DamageType.CALIB, 1, "tool_calib_1", 220, 0, 40, 1.0f, "ПОЦАРАПАНА", "Отполировать стекло", "Для тонкой настройки. Хватает на 2–3 вещи."),
+        ToolSpec("sp_calib_2", "Кварц-калибратор", LocationId.SPACE, DamageType.CALIB, 2, "tool_calib_2", 1600, 8, 90, 1.7f, "РАССТРОЕН", "Настроить камертон", "Резонансная настройка. Ресурс на 5–6 вещей."),
+        ToolSpec("sp_calib_3", "Хроно-резонатор", LocationId.SPACE, DamageType.CALIB, 3, "tool_calib_3", 4700, 32, 160, 2.6f, "СБОЙ ФАЗЫ", "Синхронизировать", "Абсолютная точность настройки.")
     )
+
+    val seaTools: List<ToolSpec> = listOf(
+        ToolSpec("sea_clean_1", "Морская губка", LocationId.SEA, DamageType.DUST, 1, "tool_sea_clean_1", 140, 0, 38, 1.0f, "ПОРВАНА", "Промыть губку", "Натуральная губка от ила. Хватает на 2–3 вещи."),
+        ToolSpec("sea_clean_2", "Турбо-ёрш", LocationId.SEA, DamageType.DUST, 2, "tool_sea_clean_2", 1200, 5, 85, 1.65f, "ЗАБИТ ТИНОЙ", "Очистить лопасти", "Подводная щётка. Ресурс на 5–6 вещей."),
+        ToolSpec("sea_clean_3", "Гидро-вихрь", LocationId.SEA, DamageType.DUST, 3, "tool_sea_clean_3", 3600, 24, 160, 2.5f, "УПАЛО ДАВЛЕНИЕ", "Продуть сопло", "Водомёт высокого давления. Высокий ресурс."),
+
+        ToolSpec("sea_rust_1", "Устричный нож", LocationId.SEA, DamageType.RUST, 1, "tool_sea_rust_1", 220, 0, 38, 1.0f, "ЗАТУПИЛСЯ", "Наточить клинок", "Сбивает ракушки и ржавчину. На 2–3 вещи."),
+        ToolSpec("sea_rust_2", "Пневмо-шабер", LocationId.SEA, DamageType.RUST, 2, "tool_sea_rust_2", 1500, 7, 85, 1.7f, "ТРАВИТ ВОЗДУХ", "Сменить манжету", "Подводная шлифовка. Ресурс на 5–6 вещей."),
+        ToolSpec("sea_rust_3", "Соник Атлантиды", LocationId.SEA, DamageType.RUST, 3, "tool_sea_rust_3", 4300, 29, 160, 2.6f, "СБИТ КРИСТАЛЛ", "Настроить резонанс", "Ультразвук древних. Высокий ресурс."),
+
+        ToolSpec("sea_solder_1", "Гермо-паяльник", LocationId.SEA, DamageType.WIRING, 1, "tool_sea_solder_1", 280, 0, 40, 1.0f, "ПРОБИТ ИЗОЛЯТОР", "Заменить жало", "Паяльник для сырых контактов. На 2–3 вещи."),
+        ToolSpec("sea_solder_2", "Пост батискафа", LocationId.SEA, DamageType.WIRING, 2, "tool_sea_solder_2", 1850, 10, 90, 1.75f, "СКАЧОК ТОКА", "Перепаять реле", "Импульсная станция. Ресурс на 5–6 вещей."),
+        ToolSpec("sea_solder_3", "Трезубец-дуга", LocationId.SEA, DamageType.WIRING, 3, "tool_sea_solder_3", 5100, 35, 160, 2.7f, "РАЗРЯЖЕН", "Зарядить катушку", "Плазменная дуга глубин. Сверхбыстрая работа."),
+
+        ToolSpec("sea_weld_1", "Коралловый клей", LocationId.SEA, DamageType.CRACK, 1, "tool_sea_weld_1", 180, 0, 35, 1.0f, "ЗАТВЕРДЕЛ", "Пробить тюбик", "Водостойкая смола. Хватает на 2–3 вещи."),
+        ToolSpec("sea_weld_2", "Подводный резак", LocationId.SEA, DamageType.CRACK, 2, "tool_sea_weld_2", 2050, 12, 85, 1.7f, "НЕТ КИСЛОРОДА", "Заправить баллон", "Кислородно-дуговая сварка. Ресурс на 5–6 вещей."),
+        ToolSpec("sea_weld_3", "Синтезатор жемчуга", LocationId.SEA, DamageType.CRACK, 3, "tool_sea_weld_3", 5600, 40, 160, 2.6f, "ТУСКЛАЯ СФЕРА", "Очистить жемчужину", "Восстанавливает металл и фарфор. Высокий ресурс."),
+
+        ToolSpec("sea_calib_1", "Подзорная линза", LocationId.SEA, DamageType.CALIB, 1, "tool_sea_calib_1", 240, 0, 40, 1.0f, "ЗАПОТЕЛА", "Протереть оптику", "Для калибровки компасов. На 2–3 вещи."),
+        ToolSpec("sea_calib_2", "Астролябия-тюнер", LocationId.SEA, DamageType.CALIB, 2, "tool_sea_calib_2", 1700, 9, 90, 1.7f, "СБИТА ШКАЛА", "Выставить меридиан", "Морской калибратор. Ресурс на 5–6 вещей."),
+        ToolSpec("sea_calib_3", "Эхо-сфера Бездны", LocationId.SEA, DamageType.CALIB, 3, "tool_sea_calib_3", 4900, 33, 160, 2.6f, "ТИХИЙ ЗВОН", "Настроить камертон", "Сонарная точность. Высокий ресурс.")
+    )
+
+    val winterTools: List<ToolSpec> = listOf(
+        ToolSpec("win_clean_1", "Пуховая варежка", LocationId.WINTER, DamageType.DUST, 1, "tool_win_clean_1", 120, 0, 38, 1.0f, "ПРОМОКЛА", "Просушить шерсть", "Смахивает снег и изморозь. На 2–3 вещи."),
+        ToolSpec("win_clean_2", "Щётка с бубенцом", LocationId.WINTER, DamageType.DUST, 2, "tool_win_clean_2", 1050, 4, 85, 1.65f, "РАСТРЕПАЛАСЬ", "Причесать ворс", "Праздничная щетка эльфов. На 5–6 вещей."),
+        ToolSpec("win_clean_3", "Вихрь Северного ветра", LocationId.WINTER, DamageType.DUST, 3, "tool_win_clean_3", 3300, 20, 160, 2.5f, "СБИТ ПОТОК", "Зарядить кристаллом", "Мгновенно сдувает сугробы. Высокий ресурс."),
+
+        ToolSpec("win_rust_1", "Леденцовый скребок", LocationId.WINTER, DamageType.RUST, 1, "tool_win_rust_1", 190, 0, 38, 1.0f, "ЗАТУПИЛСЯ", "Заточить кромку", "Скалывает корку льда. Хватает на 2–3 вещи."),
+        ToolSpec("win_rust_2", "Тепловой фен", LocationId.WINTER, DamageType.RUST, 2, "tool_win_rust_2", 1350, 6, 85, 1.7f, "ОСТЫЛА СПИРАЛЬ", "Прогреть тен", "Бережно топит наледь. Ресурс на 5–6 вещей."),
+        ToolSpec("win_rust_3", "Луч Солнцестояния", LocationId.WINTER, DamageType.RUST, 3, "tool_win_rust_3", 4000, 26, 160, 2.6f, "ПОТУСКНЕЛ", "Протереть руны", "Тёплый солнечный фонарь. Высокий ресурс."),
+
+        ToolSpec("win_solder_1", "Паяльник эльфа", LocationId.WINTER, DamageType.WIRING, 1, "tool_win_solder_1", 250, 0, 40, 1.0f, "ПЕРЕГОРЕЛ", "Заменить жало", "Чинит гирлянды и игрушки. На 2–3 вещи."),
+        ToolSpec("win_solder_2", "Верстак игрушечника", LocationId.WINTER, DamageType.WIRING, 2, "tool_win_solder_2", 1700, 9, 90, 1.75f, "ЗАЕЛИ ШЕСТЕРНИ", "Смазать механизм", "Ювелирная пайка схем. На 5–6 вещей."),
+        ToolSpec("win_solder_3", "Жезл Звёздной искры", LocationId.WINTER, DamageType.WIRING, 3, "tool_win_solder_3", 4800, 32, 160, 2.7f, "ПОГАСЛА ЗВЕЗДА", "Зажечь искру", "Волшебная пайка контактов. Высокий ресурс."),
+
+        ToolSpec("win_weld_1", "Хвойная смола", LocationId.WINTER, DamageType.CRACK, 1, "tool_win_weld_1", 160, 0, 35, 1.0f, "ЗАГУСТЕЛА", "Подогреть флакон", "Склеивает стекло и дерево. На 2–3 вещи."),
+        ToolSpec("win_weld_2", "Горн мастерской", LocationId.WINTER, DamageType.CRACK, 2, "tool_win_weld_2", 1900, 11, 85, 1.7f, "ПОТУХ ОГОНЬ", "Раздуть угли", "Запаивает трещины. Ресурс на 5–6 вещей."),
+        ToolSpec("win_weld_3", "Молот Санты", LocationId.WINTER, DamageType.CRACK, 3, "tool_win_weld_3", 5200, 36, 160, 2.6f, "РАССЫПАЛАСЬ ПЫЛЬ", "Посыпать звёздами", "Куёт игрушки как новые. Высокий ресурс."),
+
+        ToolSpec("win_calib_1", "Монокль часовщика", LocationId.WINTER, DamageType.CALIB, 1, "tool_win_calib_1", 210, 0, 40, 1.0f, "ЗАИНДЕВЕЛ", "Отполировать линзу", "Для настройки курантов. На 2–3 вещи."),
+        ToolSpec("win_calib_2", "Хрустальный камертон", LocationId.WINTER, DamageType.CALIB, 2, "tool_win_calib_2", 1550, 8, 90, 1.7f, "СБИТ ТОН", "Настроить звон", "Чистый праздничный резонанс. На 5–6 вещей."),
+        ToolSpec("win_calib_3", "Ключ Сияния", LocationId.WINTER, DamageType.CALIB, 3, "tool_win_calib_3", 4600, 30, 160, 2.6f, "СБИТ ХОД", "Завести пружину", "Точность до полуночи. Высокий ресурс.")
+    )
+
+    val allTools: List<ToolSpec> = spaceTools + seaTools + winterTools
+
+    fun getToolsForLocation(locId: LocationId): List<ToolSpec> = when (locId) {
+        LocationId.SEA -> seaTools
+        LocationId.WINTER -> winterTools
+        else -> spaceTools
+    }
 
     fun getHackToolFor(damageType: DamageType, locationId: LocationId): ToolSpec = ToolSpec(
         id = "hack_${damageType.name}",
         name = damageType.getLocalizedHackName(locationId),
+        locationId = locationId,
         damageType = damageType,
         level = 0,
         drawableName = damageType.hackIcon,
@@ -42,8 +90,7 @@ object GameCatalog {
         speedMultiplier = 0.65f,
         brokenLabel = "",
         fixActionLabel = "",
-        description = "Дедовский способ без инструмента. Есть риск брака!",
-        isUnbreakable = true
+        description = "Дедовский способ без инструмента. Есть риск брака!"
     )
 
     fun getRequiredLevelForRegularBg(loc: LocationSpec, indexZeroBased: Int): Int {
@@ -53,6 +100,7 @@ object GameCatalog {
         return loc.minPlayerLevel + ((indexZeroBased * span) / total).coerceAtLeast(indexZeroBased)
     }
 
+    // На время тестирования водный и новогодний сектора открыты с 1 уровня
     val locations: List<LocationSpec> = listOf(
         LocationSpec(
             id = LocationId.SPACE,
@@ -65,6 +113,8 @@ object GameCatalog {
             animBgs = (1..5).map { "bg_anim_%02d".format(it) },
             junkyardBg = "bg_junkyard_space",
             junkyardTitle = "Свалка орбитальных обломков",
+            guardDrawable = "guard_space",
+            guardTitle = "Робот-сторож орбитальной свалки",
             laptopDrawable = "laptop_space",
             policeDrawable = "char_space_police",
             policeTitle = "Галактический патруль"
@@ -72,14 +122,16 @@ object GameCatalog {
         LocationSpec(
             id = LocationId.SEA,
             name = "Глубоководный сектор",
-            subtitle = "Уровни 26–50 • Подводный архив",
-            minPlayerLevel = 26,
+            subtitle = "Тест открыт • Подводный архив",
+            minPlayerLevel = 1,
             maxPlayerLevel = 50,
             regularBgs = (1..15).map { "bg_sea_%02d".format(it) },
             premiumBgs = (16..20).map { "bg_sea_%02d".format(it) },
             animBgs = (1..5).map { "bg_sea_anim_%02d".format(it) },
             junkyardBg = "bg_junkyard_sea",
             junkyardTitle = "Кладбище затонувших галеонов",
+            guardDrawable = "guard_sea",
+            guardTitle = "Водолаз-сторож аква-кладбища",
             laptopDrawable = "laptop_sea",
             policeDrawable = "char_sea_police",
             policeTitle = "Инспектор Аква-Стражи"
@@ -87,7 +139,7 @@ object GameCatalog {
         LocationSpec(
             id = LocationId.WINTER,
             name = "Полярная Резиденция",
-            subtitle = "Бонус-ивент • До +5 уровней опыта",
+            subtitle = "Бонус-ивент • Зимняя сказка",
             minPlayerLevel = 1,
             maxPlayerLevel = 5,
             regularBgs = (1..5).map { "bg_winter_%02d".format(it) },
@@ -95,6 +147,8 @@ object GameCatalog {
             animBgs = (1..2).map { "bg_winter_anim_%02d".format(it) },
             junkyardBg = "bg_winter_snowdrift",
             junkyardTitle = "Сугроб забытых посылок",
+            guardDrawable = "guard_winter",
+            guardTitle = "Эльф-патрульный сугроба",
             laptopDrawable = "laptop_winter",
             policeDrawable = "char_winter_police",
             policeTitle = "Снеговик-Инспектор «Буран-01»"
@@ -110,6 +164,8 @@ object GameCatalog {
             animBgs = emptyList(),
             junkyardBg = "",
             junkyardTitle = "",
+            guardDrawable = "guard_space",
+            guardTitle = "Страж руин",
             laptopDrawable = "laptop_space",
             policeDrawable = "char_space_police",
             policeTitle = "Инквизитор Тайного Совета",
@@ -126,6 +182,8 @@ object GameCatalog {
             animBgs = emptyList(),
             junkyardBg = "",
             junkyardTitle = "",
+            guardDrawable = "guard_space",
+            guardTitle = "Страж времени",
             laptopDrawable = "laptop_space",
             policeDrawable = "char_space_police",
             policeTitle = "Патруль Времени",
