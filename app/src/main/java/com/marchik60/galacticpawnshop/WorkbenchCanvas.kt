@@ -103,16 +103,21 @@ fun RealisticWorkbenchStage(
     locationId: LocationId,
     activeTool: ToolSpec,
     toolBroken: Boolean,
+    revisionKey: Int = 0,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
     val artRes = rememberDrawableRes(item.artifact.drawableName)
     val toolRes = rememberDrawableRes(activeTool.drawableName)
 
-    var stageProgress by remember(item.uid, item.activeDamage) { mutableFloatStateOf(0f) }
-    var stageFired by remember(item.uid, item.activeDamage) { mutableStateOf(false) }
-    var fingerPos by remember { mutableStateOf<Offset?>(null) }
-    val sparks = remember { mutableStateListOf<Offset>() }
+    var stageFired by remember(item.uid, item.activeDamage, revisionKey) { mutableStateOf(false) }
+
+    val guardedComplete = {
+        if (!stageFired && !item.isCompleted) {
+            stageFired = true
+            onStageComplete()
+        }
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0E1525).copy(alpha = 0.90f)),
@@ -148,7 +153,7 @@ fun RealisticWorkbenchStage(
             if (!item.isCompleted) {
                 Text(
                     text = if (toolBroken) "⚠️ Инструмент сломан! Нажмите на него ниже для починки"
-                    else "Водите пальцем по предмету: ${item.activeDamage.getLocalizedDamageTitle(locationId)}",
+                    else "Реставрация: ${item.activeDamage.getLocalizedDamageTitle(locationId)}",
                     color = if (toolBroken) Color(0xFFFF5252) else Color(0xFF80DEEA),
                     fontSize = 10.sp,
                     textAlign = TextAlign.Center
@@ -163,103 +168,64 @@ fun RealisticWorkbenchStage(
             }
 
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF141E33))
-                    .pointerInput(item.uid, item.activeDamage, item.isCompleted, toolBroken, activeTool.id) {
-                        if (item.isCompleted || toolBroken) return@pointerInput
-                        var accDist = 0f
-                        detectDragGestures(
-                            onDragStart = { pos -> fingerPos = pos },
-                            onDragEnd = {
-                                fingerPos = null
-                                sparks.clear()
-                            },
-                            onDragCancel = {
-                                fingerPos = null
-                                sparks.clear()
-                            }
-                        ) { change, dragAmount ->
-                            change.consume()
-                            fingerPos = change.position
-                            sparks.add(change.position)
-                            if (sparks.size > 14) sparks.removeAt(0)
-
-                            accDist += dragAmount.getDistance()
-                            if (accDist >= 38f) {
-                                accDist = 0f
-                                onProgressStep(activeTool.speedMultiplier)
-                                stageProgress = (stageProgress + 0.055f * activeTool.speedMultiplier).coerceIn(0f, 1f)
-                                if (stageProgress >= 1f && !stageFired) {
-                                    stageFired = true
-                                    sparks.clear()
-                                    onStageComplete()
-                                }
+            ) {
+                key(item.uid, item.activeDamage, item.isCompleted, revisionKey) {
+                    if (item.isCompleted) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF102522))
+                                .border(1.dp, Color(0xFF69F0AE).copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                        ) {
+                            if (artRes != 0) {
+                                Image(
+                                    painter = painterResource(id = artRes),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(116.dp)
+                                )
                             }
                         }
-                    }
-            ) {
-                if (artRes != 0) {
-                    Image(
-                        painter = painterResource(id = artRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(118.dp)
-                    )
-                }
-
-                val dirtAlpha = if (item.isCompleted) 0f else (1f - stageProgress) * 0.65f
-                if (dirtAlpha > 0.02f) {
-                    val overlayColor = when (item.activeDamage) {
-                        DamageType.DUST -> Color(0xFF90A4AE)
-                        DamageType.RUST -> Color(0xFF8D4004)
-                        DamageType.WIRING -> Color(0xFF263238)
-                        DamageType.CRACK -> Color(0xFF455A64)
-                        DamageType.CALIB -> Color(0xFF311B92)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(112.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(overlayColor.copy(alpha = dirtAlpha))
-                    )
-                }
-
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val sparkColor = when (item.activeDamage) {
-                        DamageType.DUST -> Color(0xFFE0F7FA)
-                        DamageType.RUST -> Color(0xFFFFAB40)
-                        DamageType.WIRING -> Color(0xFF00E5FF)
-                        DamageType.CRACK -> Color(0xFFFF5252)
-                        DamageType.CALIB -> Color(0xFFE040FB)
-                    }
-                    sparks.forEachIndexed { i, pt ->
-                        val r = (i + 1) * 0.6f
-                        drawCircle(sparkColor.copy(alpha = 0.7f), radius = r, center = pt)
-                    }
-                }
-
-                fingerPos?.let { pos ->
-                    if (toolRes != 0) {
-                        Image(
-                            painter = painterResource(id = toolRes),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset(
-                                    x = (pos.x / 2.6f).dp.coerceIn(4.dp, 180.dp),
-                                    y = (pos.y / 2.6f).dp.coerceIn(4.dp, 95.dp)
-                                )
-                                .size(38.dp)
-                        )
+                    } else {
+                        when (locationId) {
+                            LocationId.SEA -> SeaArtifactMiniGame(
+                                item = item,
+                                activeTool = activeTool,
+                                toolBroken = toolBroken,
+                                artRes = artRes,
+                                toolRes = toolRes,
+                                onProgressStep = onProgressStep,
+                                onStageComplete = guardedComplete
+                            )
+                            LocationId.WINTER -> WinterArtifactMiniGame(
+                                item = item,
+                                activeTool = activeTool,
+                                toolBroken = toolBroken,
+                                artRes = artRes,
+                                toolRes = toolRes,
+                                onProgressStep = onProgressStep,
+                                onStageComplete = guardedComplete
+                            )
+                            else -> SpaceArtifactMiniGame(
+                                item = item,
+                                activeTool = activeTool,
+                                toolBroken = toolBroken,
+                                artRes = artRes,
+                                toolRes = toolRes,
+                                onProgressStep = onProgressStep,
+                                onStageComplete = guardedComplete
+                            )
+                        }
                     }
                 }
             }
 
             LinearProgressIndicator(
-                progress = if (item.isCompleted) 1f else stageProgress,
+                progress = if (item.isCompleted) 1f else (item.conditionPercent / 100f).coerceIn(0f, 1f),
                 color = if (item.isCompleted) Color(0xFF69F0AE) else Color(0xFF00E5FF),
                 trackColor = Color(0xFF26324D),
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
@@ -268,10 +234,6 @@ fun RealisticWorkbenchStage(
     }
 }
 
-/**
- * 5 уникальных мини-игр для восстановления инструментов (по типу DamageType)
- * + кнопка «Пропустить мини-игру (Реклама)» внизу каждого окна.
- */
 @Composable
 fun ToolRepairMiniGameModal(
     tool: OwnedToolState,
@@ -299,16 +261,15 @@ fun ToolRepairMiniGameModal(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 when (tool.spec.damageType) {
-                    DamageType.DUST -> DustWashMiniGame(tool = tool, toolRes = toolRes, onFixed = onFixed)
-                    DamageType.RUST -> RustSharpenMiniGame(tool = tool, toolRes = toolRes, onFixed = onFixed)
-                    DamageType.WIRING -> WiringVoltageMiniGame(tool = tool, toolRes = toolRes, onFixed = onFixed)
+                    DamageType.DUST -> DustWashMiniGame(toolRes = toolRes, onFixed = onFixed)
+                    DamageType.RUST -> RustSharpenMiniGame(toolRes = toolRes, onFixed = onFixed)
+                    DamageType.WIRING -> WiringVoltageMiniGame(toolRes = toolRes, onFixed = onFixed)
                     DamageType.CRACK -> CrackPressureMiniGame(tool = tool, toolRes = toolRes, onFixed = onFixed)
-                    DamageType.CALIB -> CalibFocusMiniGame(tool = tool, toolRes = toolRes, onFixed = onFixed)
+                    DamageType.CALIB -> CalibFocusMiniGame(toolRes = toolRes, onFixed = onFixed)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Кнопка пропуска мини-игры за рекламу
                 Button(
                     onClick = onFixed,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
@@ -336,9 +297,8 @@ fun ToolRepairMiniGameModal(
     }
 }
 
-// 1. Очистка и пыль: водить пальцем вправо-влево по инструменту
 @Composable
-private fun DustWashMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () -> Unit) {
+private fun DustWashMiniGame(toolRes: Int, onFixed: () -> Unit) {
     var cleanProgress by remember { mutableFloatStateOf(0f) }
     var completed by remember { mutableStateOf(false) }
 
@@ -404,9 +364,8 @@ private fun DustWashMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () -> 
     }
 }
 
-// 2. Ржавчина и налёт: сбить 5 зазубрин нажатиями
 @Composable
-private fun RustSharpenMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () -> Unit) {
+private fun RustSharpenMiniGame(toolRes: Int, onFixed: () -> Unit) {
     val notches = remember {
         mutableStateListOf(
             Offset(0.22f, 0.28f),
@@ -456,9 +415,7 @@ private fun RustSharpenMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () 
                         .border(2.dp, Color(0xFFFFD54F), CircleShape)
                         .clickable {
                             notches.remove(pos)
-                            if (notches.isEmpty()) {
-                                onFixed()
-                            }
+                            if (notches.isEmpty()) onFixed()
                         }
                 ) {
                     Text("💥", fontSize = 14.sp)
@@ -468,9 +425,8 @@ private fun RustSharpenMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () 
     }
 }
 
-// 3. Пайка и электроника: зажать кнопку нагрева и отпустить в зелёной зоне
 @Composable
-private fun WiringVoltageMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () -> Unit) {
+private fun WiringVoltageMiniGame(toolRes: Int, onFixed: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     var voltage by remember { mutableFloatStateOf(0f) }
@@ -549,7 +505,6 @@ private fun WiringVoltageMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: (
     }
 }
 
-// 4. Сварка и трещины: быстрые тапы для накачки давления до 100%
 @Composable
 private fun CrackPressureMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () -> Unit) {
     var pressure by remember { mutableFloatStateOf(0.15f) }
@@ -603,9 +558,8 @@ private fun CrackPressureMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: (
     }
 }
 
-// 5. Калибровка и оптика: навести резкость ползунком диоптрий
 @Composable
-private fun CalibFocusMiniGame(tool: OwnedToolState, toolRes: Int, onFixed: () -> Unit) {
+private fun CalibFocusMiniGame(toolRes: Int, onFixed: () -> Unit) {
     val targetFocus = remember { Random.nextFloat() * 0.6f + 0.2f }
     var sliderVal by remember { mutableFloatStateOf(if (targetFocus > 0.5f) 0.08f else 0.92f) }
     val diff = abs(sliderVal - targetFocus)
