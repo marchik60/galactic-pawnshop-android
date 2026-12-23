@@ -39,7 +39,7 @@ fun WinterArtifactMiniGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onCloseFullScreen: () -> Unit,
+    onCloseFullScreen: (() -> Unit)? = null,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -61,7 +61,7 @@ private fun WinterFrostSweepGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -193,7 +193,7 @@ private fun WinterThermalMeltGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -286,7 +286,7 @@ private fun WinterRelayBalanceGame(
     toolBroken: Boolean,
     artRes: Int,
     toolRes: Int,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
@@ -324,251 +324,4 @@ private fun WinterRelayBalanceGame(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color.White.copy(alpha = 0.05f))
-                        .border(1.dp, if (ok) Color(0xFF69F0AE).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
-                        .padding(12.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("КАНАЛ #${idx + 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                        Text(
-                            text = if (ok) "● СТАБИЛЬНО" else "▲ СМЕЩЕНИЕ",
-                            color = if (ok) Color(0xFF69F0AE) else Color(0xFFFFAB40),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    Slider(
-                        value = value,
-                        onValueChange = { next ->
-                            if (!done && !toolBroken) {
-                                val wasOk = abs(phases[idx] - 0.5f) <= 0.11f
-                                val nowOk = abs(next - 0.5f) <= 0.11f
-                                if (!wasOk && nowOk) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                phases[idx] = next
-                                if (phases.all { abs(it - 0.5f) <= 0.11f } && !done) {
-                                    done = true
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onProgressStep(activeTool.speedMultiplier)
-                                    onStageComplete()
-                                }
-                            }
-                        },
-                        colors = SliderDefaults.colors(
-                            thumbColor = if (ok) Color(0xFF69F0AE) else Color(0xFFFFD54F),
-                            activeTrackColor = if (ok) Color(0xFF69F0AE) else Color(0xFFFFD54F)
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WinterCryoBondGame(
-    item: RepairItemInstance,
-    activeTool: ToolSpec,
-    toolBroken: Boolean,
-    artRes: Int,
-    toolRes: Int,
-    onClose: () -> Unit,
-    onProgressStep: (Float) -> Unit,
-    onStageComplete: () -> Unit
-) {
-    val nodes = remember(item.uid, item.activeDamage) {
-        listOf(
-            Offset(0.20f, 0.72f),
-            Offset(0.35f, 0.52f),
-            Offset(0.50f, 0.32f),
-            Offset(0.65f, 0.50f),
-            Offset(0.80f, 0.68f)
-        )
-    }
-    var bondedIndex by remember(item.uid, item.activeDamage) { mutableIntStateOf(0) }
-    var fingerPos by remember { mutableStateOf<Offset?>(null) }
-    var done by remember(item.uid, item.activeDamage) { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
-    val bond = bondedIndex / (nodes.size - 1).toFloat()
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ModernMiniGameHud(
-            title = "Крио-склейка",
-            subtitle = "Запаяйте микротрещины хрусталя по точкам (${(bond * 100).roundToInt()}%)",
-            progress = bond,
-            accent = Color(0xFF80DEEA),
-            artRes = artRes,
-            toolRes = toolRes,
-            broken = toolBroken,
-            onClose = onClose
-        )
-
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF0A172B))
-                .border(1.5.dp, Color(0xFF80DEEA).copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-                .pointerInput(item.uid, done, toolBroken) {
-                    if (done || toolBroken) return@pointerInput
-                    detectDragGestures(
-                        onDragEnd = { fingerPos = null },
-                        onDragCancel = { fingerPos = null }
-                    ) { change, _ ->
-                        change.consume()
-                        val pos = change.position
-                        fingerPos = pos
-                        val nx = pos.x / size.width
-                        val ny = pos.y / size.height
-                        val nextNode = nodes.getOrNull(bondedIndex + 1)
-                        if (nextNode != null && hypot(nextNode.x - nx, nextNode.y - ny) < 0.14f) {
-                            bondedIndex += 1
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onProgressStep(activeTool.speedMultiplier * 1.15f)
-                            if (bondedIndex >= nodes.size - 1 && !done) {
-                                done = true
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onStageComplete()
-                            }
-                        }
-                    }
-                }
-        ) {
-            if (artRes != 0) {
-                Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(235.dp), alpha = 0.6f)
-            }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                for (i in 0 until nodes.size - 1) {
-                    val p1 = Offset(nodes[i].x * size.width, nodes[i].y * size.height)
-                    val p2 = Offset(nodes[i + 1].x * size.width, nodes[i + 1].y * size.height)
-                    val ok = i < bondedIndex
-                    drawLine(
-                        color = if (ok) Color(0xFFFFD54F) else Color(0xFF4FC3F7).copy(alpha = 0.45f),
-                        start = p1,
-                        end = p2,
-                        strokeWidth = if (ok) 16f else 18f,
-                        cap = StrokeCap.Round
-                    )
-                }
-                nodes.getOrNull(bondedIndex + 1)?.let { next ->
-                    val c = Offset(next.x * size.width, next.y * size.height)
-                    drawCircle(Color(0xFFFFD54F).copy(alpha = 0.35f), radius = 38f, center = c)
-                    drawCircle(Color.White, radius = 14f, center = c)
-                }
-                fingerPos?.let { p ->
-                    drawCircle(Color(0xFFFFD54F).copy(alpha = 0.5f), radius = 44f, center = p)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WinterClockworkSyncGame(
-    item: RepairItemInstance,
-    activeTool: ToolSpec,
-    toolBroken: Boolean,
-    artRes: Int,
-    toolRes: Int,
-    onClose: () -> Unit,
-    onProgressStep: (Float) -> Unit,
-    onStageComplete: () -> Unit
-) {
-    var ticks by remember(item.uid, item.activeDamage) { mutableIntStateOf(0) }
-    var combo by remember { mutableIntStateOf(1) }
-    var done by remember(item.uid, item.activeDamage) { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
-    val angle by rememberInfiniteTransition(label = "clock").animateFloat(
-        initialValue = -42f,
-        targetValue = 42f,
-        animationSpec = infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "a"
-    )
-    val inZone = abs(angle) <= 13f
-
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ModernMiniGameHud(
-            title = "Часовой маятник",
-            subtitle = "Поймайте вертикальную отметку курантов ($ticks/5)",
-            progress = ticks / 5f,
-            accent = Color(0xFFFFD54F),
-            artRes = artRes,
-            toolRes = toolRes,
-            broken = toolBroken,
-            combo = combo,
-            onClose = onClose
-        )
-
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF0A172B))
-                .border(1.5.dp, Color(0xFFFFD54F).copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-        ) {
-            if (artRes != 0) {
-                Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(160.dp), alpha = 0.3f)
-            }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val pivot = Offset(center.x, size.height * 0.16f)
-                val len = size.height * 0.68f
-                drawLine(
-                    color = Color(0xFF69F0AE).copy(alpha = 0.45f),
-                    start = pivot,
-                    end = Offset(center.x, pivot.y + len),
-                    strokeWidth = 22f,
-                    cap = StrokeCap.Round
-                )
-                rotate(angle, pivot = pivot) {
-                    drawLine(
-                        color = if (inZone) Color(0xFF69F0AE) else Color(0xFFFFD54F),
-                        start = pivot,
-                        end = Offset(center.x, pivot.y + len),
-                        strokeWidth = 10f,
-                        cap = StrokeCap.Round
-                    )
-                    drawCircle(
-                        color = if (inZone) Color(0xFF69F0AE) else Color(0xFFFFB300),
-                        radius = 28f,
-                        center = Offset(center.x, pivot.y + len)
-                    )
-                }
-            }
-        }
-
-        Button(
-            onClick = {
-                if (inZone) {
-                    combo = (combo + 1).coerceAtMost(5)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                } else {
-                    combo = 1
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                ticks += 1
-                onProgressStep(if (inZone) activeTool.speedMultiplier * 1.3f else activeTool.speedMultiplier * 0.6f)
-                if (ticks >= 5 && !done) {
-                    done = true
-                    onStageComplete()
-                }
-            },
-            enabled = !done && !toolBroken,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (inZone) Color(0xFF00C853) else Color(0xFFFFB300)
-            ),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-        ) {
-            Text(
-                text = if (inZone) "⚡ ТОЧНЫЙ ХОД!" else "ФИКСИРОВАТЬ МАЯТНИК",
-                color = if (inZone) Color.White else Color(0xFF0A0E17),
-                fontWeight = FontWeight.Black,
-                fontSize = 14.sp
-            )
-        }
-    }
-}
+                        .border(1.dp, if (ok) Color(0xFF69F0AE).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.1f), RoundedCornerShape(1
