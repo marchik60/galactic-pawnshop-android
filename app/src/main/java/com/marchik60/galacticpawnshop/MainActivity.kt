@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -98,6 +99,100 @@ class SoundFeedbackHelper(private val storage: GamePrefsStorage) {
 private fun currentDayStamp(): Int {
     val cal = Calendar.getInstance()
     return cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+}
+
+@Composable
+fun AnimatedSectorBackground(
+    bgRes: Int,
+    isAnimatedBg: Boolean,
+    palette: SectorPalette,
+    blurRadius: androidx.compose.ui.unit.Dp
+) {
+    if (bgRes == 0) return
+
+    if (!isAnimatedBg) {
+        Image(
+            painter = painterResource(id = bgRes),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(blurRadius),
+            contentScale = ContentScale.Crop
+        )
+        return
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "bg_anim")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1.06f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_scale"
+    )
+    val panX by infiniteTransition.animateFloat(
+        initialValue = -18f,
+        targetValue = 18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 11500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_pan_x"
+    )
+    val panY by infiniteTransition.animateFloat(
+        initialValue = -10f,
+        targetValue = 10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_pan_y"
+    )
+    val shimmerAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_shimmer"
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = bgRes),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = panX
+                    translationY = panY
+                }
+                .blur(blurRadius),
+            contentScale = ContentScale.Crop
+        )
+
+        // Живое световое дыхание для анимированных фонов (_anim_)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.primary.copy(alpha = shimmerAlpha),
+                        palette.secondary.copy(alpha = shimmerAlpha * 0.5f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.5f + panX * 4f, size.height * 0.35f + panY * 4f),
+                    radius = size.maxDimension * 0.65f
+                ),
+                radius = size.maxDimension * 0.65f,
+                center = Offset(size.width * 0.5f + panX * 4f, size.height * 0.35f + panY * 4f)
+            )
+        }
+    }
 }
 
 @Composable
@@ -373,19 +468,17 @@ fun GalacticPawnshopApp() {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF060A14))) {
-        if (bgRes != 0) {
-            Image(
-                painter = painterResource(id = bgRes),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(
-                        if (!isFullScreenMiniGame && (isLaptopOpen || showVipModal || toolInRepairMiniGame != null || showJunkyardGuardModal || showBuyerRagePoliceModal || showInterstitialStubModal)) 12.dp
-                        else 0.dp
-                    ),
-                contentScale = ContentScale.Crop
-            )
-        }
+        val blurRadius = if (
+            !isFullScreenMiniGame &&
+            (isLaptopOpen || showVipModal || toolInRepairMiniGame != null || showJunkyardGuardModal || showBuyerRagePoliceModal || showInterstitialStubModal)
+        ) 12.dp else 0.dp
+
+        AnimatedSectorBackground(
+            bgRes = bgRes,
+            isAnimatedBg = isAnimatedBg,
+            palette = palette,
+            blurRadius = blurRadius
+        )
 
         // Кинематографическая виньетка для глубины кадра
         Box(
@@ -497,6 +590,11 @@ fun GalacticPawnshopApp() {
                             hallVisitors.remove(vis)
                             selectedVisitorUid = hallVisitors.firstOrNull()?.uid
                             trySpawnVisitor()
+                        },
+                        onCloseFullScreenMiniGame = {
+                            activeVisitor?.orderAccepted = false
+                            workbenchRevision += 1
+                            statusBanner = "Ремонт поставлен на паузу."
                         },
                         onRepairTick = { mult ->
                             sound.playToolTick()
@@ -1168,6 +1266,7 @@ private fun FullScreenMiniGameOverlay(
     activeTool: ToolSpec,
     toolBroken: Boolean,
     revisionKey: Int,
+    onCloseFullScreen: () -> Unit,
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit,
     onSkipMiniGameAd: () -> Unit
@@ -1193,6 +1292,7 @@ private fun FullScreenMiniGameOverlay(
                         toolBroken = toolBroken,
                         artRes = artRes,
                         toolRes = toolRes,
+                        onCloseFullScreen = onCloseFullScreen,
                         onProgressStep = onProgressStep,
                         onStageComplete = onStageComplete
                     )
@@ -1202,6 +1302,7 @@ private fun FullScreenMiniGameOverlay(
                         toolBroken = toolBroken,
                         artRes = artRes,
                         toolRes = toolRes,
+                        onCloseFullScreen = onCloseFullScreen,
                         onProgressStep = onProgressStep,
                         onStageComplete = onStageComplete
                     )
@@ -1211,6 +1312,7 @@ private fun FullScreenMiniGameOverlay(
                         toolBroken = toolBroken,
                         artRes = artRes,
                         toolRes = toolRes,
+                        onCloseFullScreen = onCloseFullScreen,
                         onProgressStep = onProgressStep,
                         onStageComplete = onStageComplete
                     )
@@ -1571,6 +1673,7 @@ fun WorkshopTabContent(
     onOpenToolRepair: (OwnedToolState) -> Unit,
     onAcceptOrder: () -> Unit,
     onDeclineVisitor: () -> Unit,
+    onCloseFullScreenMiniGame: () -> Unit = {},
     onRepairTick: (Float) -> Unit,
     onRepairStageDone: () -> Unit,
     onSkipMiniGameAd: () -> Unit = onRepairStageDone,
@@ -1602,6 +1705,7 @@ fun WorkshopTabContent(
             activeTool = activeSpec,
             toolBroken = isBroken,
             revisionKey = workbenchRevision,
+            onCloseFullScreen = onCloseFullScreenMiniGame,
             onProgressStep = onRepairTick,
             onStageComplete = onRepairStageDone,
             onSkipMiniGameAd = onSkipMiniGameAd
@@ -2818,6 +2922,7 @@ fun LocationAndBackgroundScreen(
                 val levelUnlocked = playerLevel >= reqLevel
                 val owned = levelUnlocked && (crystalPrice == 0 || bgName in purchasedBgs)
                 val active = currentBg == bgName
+                val isAnim = bgName.contains("_anim_")
 
                 Box(
                     modifier = Modifier
@@ -2834,6 +2939,18 @@ fun LocationAndBackgroundScreen(
                             alpha = if (levelUnlocked) 1f else 0.4f,
                             modifier = Modifier.fillMaxSize()
                         )
+                    }
+                    if (isAnim) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF00E5FF).copy(alpha = 0.85f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text("✨ LIVE", color = Color.Black, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        }
                     }
                     Box(
                         modifier = Modifier
