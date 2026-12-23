@@ -1782,4 +1782,875 @@ fun JunkyardTabContent(
     val bgRes = rememberDrawableRes(location.junkyardBg)
     Box(modifier = Modifier.fillMaxSize()) {
         if (bgRes != 0) {
-            Image(painter = painterResource(id
+            Image(painter = painterResource(id = bgRes), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 66.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.Black.copy(alpha = 0.8f))) {
+                Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(location.junkyardTitle, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Text("Находки сразу на Склад ($warehouseCount/20)", color = Color.White, fontSize = 10.sp)
+                    Text(
+                        text = if (isVip) "👑 VIP-пропуск: охрана свалки не трогает (0% риска)" else "⚠️ Осторожно: охрана патрулирует свалку (30% риск)",
+                        color = if (isVip) Color(0xFF69F0AE) else Color(0xFFFFAB40),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Button(
+                onClick = onScavenge,
+                enabled = energy > 0,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6D00)),
+                modifier = Modifier.size(138.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("ИСКАТЬ", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                    Text("-1 ⚡ энергии", fontSize = 10.sp)
+                }
+            }
+
+            Button(
+                onClick = onWatchAdEnergy,
+                enabled = adWatchCount < 10 && energy < maxEnergy,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+            ) {
+                Text("📺 +1 ⚡ ($adWatchCount/10)", fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun WarehouseTabContent(
+    warehouse: List<RepairItemInstance>,
+    hasFreeWarehouseBenchSlot: Boolean,
+    onTakeToWorkbench: (RepairItemInstance) -> Unit,
+    onSendToLaptop: (RepairItemInstance) -> Unit,
+    onDiscard: (RepairItemInstance) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 8.dp)) {
+        Text("📦 Склад (${warehouse.size}/20)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            text = if (hasFreeWarehouseBenchSlot) "Свободен 1 отдельный слот на верстаке для ремонта со склада"
+            else "⚠️ Слот верстака для склада занят — закончите текущий ремонт",
+            color = if (hasFreeWarehouseBenchSlot) Color(0xFF69F0AE) else Color(0xFFFFAB40),
+            fontSize = 9.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        if (warehouse.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("На складе пусто.\nПоищите артефакты на свалке!", color = Color.LightGray, textAlign = TextAlign.Center, fontSize = 12.sp)
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(warehouse, key = { it.uid }) { item ->
+                    val resId = rememberDrawableRes(item.artifact.drawableName)
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111827).copy(alpha = 0.92f))) {
+                        Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (resId != 0) {
+                                Image(painter = painterResource(id = resId), contentDescription = null, modifier = Modifier.size(52.dp))
+                            }
+                            Text(item.artifact.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                            Text("${item.source} • ${item.conditionPercent}%", color = Color(0xFF00E5FF), fontSize = 8.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Button(
+                                onClick = { onTakeToWorkbench(item) },
+                                enabled = hasFreeWarehouseBenchSlot,
+                                contentPadding = PaddingValues(2.dp),
+                                modifier = Modifier.fillMaxWidth().height(24.dp)
+                            ) {
+                                Text("На верстак", fontSize = 9.sp)
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { onSendToLaptop(item) },
+                                    contentPadding = PaddingValues(1.dp),
+                                    modifier = Modifier.weight(1f).height(22.dp)
+                                ) {
+                                    Text("Сайт", fontSize = 8.sp)
+                                }
+                                OutlinedButton(
+                                    onClick = { onDiscard(item) },
+                                    contentPadding = PaddingValues(1.dp),
+                                    modifier = Modifier.weight(0.8f).height(22.dp)
+                                ) {
+                                    Text("Утиль", fontSize = 8.sp, color = Color(0xFFFF5252))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LaptopStoreScreen(
+    locationId: LocationId,
+    laptopDrawable: String,
+    listings: List<ShopListing>,
+    onClose: () -> Unit,
+    onUpdatePrice: (Int, Int) -> Unit,
+    onRemoveListing: (ShopListing) -> Unit
+) {
+    val laptopRes = rememberDrawableRes(laptopDrawable)
+    val isWinter = locationId == LocationId.WINTER
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val laptopSize = min(maxWidth, maxHeight * 0.96f)
+        val screenWidth = if (isWinter) laptopSize * 0.78f else laptopSize * 0.72f
+        val screenHeight = if (isWinter) laptopSize * 0.51f else laptopSize * 0.45f
+        val screenOffsetY = if (isWinter) -laptopSize * 0.088f else -laptopSize * 0.085f
+
+        Box(
+            modifier = Modifier.size(laptopSize),
+            contentAlignment = Alignment.Center
+        ) {
+            if (laptopRes != 0) {
+                Image(
+                    painter = painterResource(id = laptopRes),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .width(screenWidth)
+                    .height(screenHeight)
+                    .offset(y = screenOffsetY)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF070D19).copy(alpha = 0.90f))
+                    .padding(horizontal = 9.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🌐 ВИТРИНА ЛАВКИ (${listings.size}/6)", color = Color(0xFF00E5FF), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFFFF1744).copy(alpha = 0.25f))
+                            .clickable { onClose() }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("✖", color = Color(0xFFFF5252), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                if (listings.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            "Витрина пуста.\nВыставьте товары со Склада, чтобы привлечь покупателей!",
+                            color = Color.LightGray,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 14.sp
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items(listings.size) { idx ->
+                            val item = listings[idx]
+                            val artRes = rememberDrawableRes(item.item.artifact.drawableName)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFF111C33), RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (artRes != 0) {
+                                    Image(painter = painterResource(id = artRes), contentDescription = null, modifier = Modifier.size(26.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f).padding(horizontal = 5.dp)) {
+                                    Text(item.customTitle, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Состояние: ${item.item.conditionPercent}%", color = Color(0xFF69F0AE), fontSize = 8.sp)
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .background(Color(0xFF1A2847), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = " − ",
+                                        color = Color(0xFFFFAB40),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.clickable { onUpdatePrice(idx, -25) }
+                                    )
+                                    Text(
+                                        text = "${item.askPrice}🪙",
+                                        color = Color(0xFFFFD54F),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 3.dp)
+                                    )
+                                    Text(
+                                        text = " + ",
+                                        color = Color(0xFF69F0AE),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.clickable { onUpdatePrice(idx, 25) }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xFF37474F))
+                                        .clickable { onRemoveListing(item) }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Снять", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BuyerRagePoliceDialog(
+    client: ClientSpec,
+    onGiveSecondChanceAd: () -> Unit,
+    onLetCallPolice: () -> Unit
+) {
+    val clientRes = rememberDrawableRes(client.drawableName)
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.84f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF280B10)),
+            border = BorderStroke(2.dp, Color(0xFFFF1744)),
+            modifier = Modifier.fillMaxWidth(0.86f)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (clientRes != 0) {
+                    Image(
+                        painter = painterResource(id = clientRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("😡 ${client.name} В ЯРОСТИ (3/3)!", color = Color(0xFFFF5252), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "Покупатель возмущён завышенной ценой, собирается уходить и угрожает вызвать полицию за обман на витрине!",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onLetCallPolice,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Пусть вызывает полицию", fontSize = 11.sp)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(
+                    onClick = onGiveSecondChanceAd,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("📺 Дать второй шанс (За рекламу)", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun JunkyardGuardDialog(
+    location: LocationSpec,
+    onBribeWithAd: () -> Unit,
+    onOpenVip: () -> Unit,
+    onGuardCallsPolice: () -> Unit
+) {
+    val guardRes = rememberDrawableRes(location.guardDrawable)
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.84f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1F160A)),
+            border = BorderStroke(2.dp, Color(0xFFFF9100)),
+            modifier = Modifier.fillMaxWidth(0.86f)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (guardRes != 0) {
+                    Image(
+                        painter = painterResource(id = guardRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(105.dp).clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("🚨 СТОЙ! ОХРАНА СВАЛКИ!", color = Color(0xFFFFAB40), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                Text(location.guardTitle, color = Color(0xFFFFD54F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "Вы попались на закрытой территории! Охрана уже вызывает полицию. Только VIP-пропуск защищает от проверок на 100%.",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onBribeWithAd,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("📺 Договориться с охраной (Реклама)", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(
+                    onClick = onOpenVip,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("👑 Купить VIP-пропуск (100% защита)", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onGuardCallsPolice,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Вызвать полицию (Штраф)", color = Color(0xFFFF5252), fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LocationAndBackgroundScreen(
+    currentLocation: LocationSpec,
+    currentBg: String,
+    playerLevel: Int,
+    crystals: Int,
+    purchasedBgs: List<String>,
+    onSelectLocation: (LocationSpec) -> Unit,
+    onSelectOrBuyBg: (String, Int, Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 64.dp, vertical = 8.dp)
+            .background(Color(0xFF0E1424).copy(alpha = 0.94f), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+            .padding(10.dp)
+    ) {
+        Text("🌍 Сектора и интерьеры", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            GameCatalog.locations.forEach { loc ->
+                val locked = loc.isLocked || playerLevel < loc.minPlayerLevel
+                val active = currentLocation.id == loc.id
+                Column(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) Color(0xFF00E5FF).copy(alpha = 0.25f) else Color(0xFF192238))
+                        .border(1.dp, if (active) Color(0xFF00E5FF) else Color(0xFF2B3854), RoundedCornerShape(10.dp))
+                        .clickable(enabled = !locked) { onSelectLocation(loc) }
+                        .padding(7.dp)
+                ) {
+                    Text(loc.name, color = if (locked) Color.Gray else Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                    Text(
+                        text = when {
+                            loc.isLocked -> "🔒 Скоро"
+                            playerLevel < loc.minPlayerLevel -> "🔒 С ${loc.minPlayerLevel} ур."
+                            active -> "✅ Выбран"
+                            else -> "Перейти"
+                        },
+                        color = if (locked) Color.Gray else Color(0xFF69F0AE),
+                        fontSize = 9.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("🖼 Интерьеры лавки (открываются по уровню):", color = Color(0xFFFFD54F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(6.dp))
+
+        val allLocBgs = buildList {
+            currentLocation.regularBgs.forEachIndexed { idx, bg ->
+                val reqLvl = GameCatalog.getRequiredLevelForRegularBg(currentLocation, idx)
+                add(Triple(bg, 0, reqLvl))
+            }
+            currentLocation.premiumBgs.forEach { bg ->
+                add(Triple(bg, 25, currentLocation.minPlayerLevel))
+            }
+            currentLocation.animBgs.forEach { bg ->
+                add(Triple(bg, 60, currentLocation.minPlayerLevel))
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(allLocBgs) { (bgName, crystalPrice, reqLevel) ->
+                val resId = rememberDrawableRes(bgName)
+                val levelUnlocked = playerLevel >= reqLevel
+                val owned = levelUnlocked && (crystalPrice == 0 || bgName in purchasedBgs)
+                val active = currentBg == bgName
+
+                Box(
+                    modifier = Modifier
+                        .height(78.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(2.dp, if (active) Color(0xFF00E5FF) else Color.DarkGray, RoundedCornerShape(8.dp))
+                        .clickable { onSelectOrBuyBg(bgName, crystalPrice, levelUnlocked) }
+                ) {
+                    if (resId != 0) {
+                        Image(
+                            painter = painterResource(id = resId),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = if (levelUnlocked) 1f else 0.4f,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.78f))
+                            .padding(2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when {
+                                !levelUnlocked -> "🔒 Ур. $reqLevel"
+                                active -> "✅ Активен"
+                                owned -> "Доступен"
+                                else -> "$crystalPrice 💎"
+                            },
+                            color = when {
+                                !levelUnlocked -> Color(0xFFFF8A80)
+                                owned -> Color(0xFF69F0AE)
+                                else -> Color(0xFFE040FB)
+                            },
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LeaderboardScreen(playerLevel: Int, stats: GameStatistics) {
+    val rivals = remember(playerLevel, stats.totalRestored, stats.successfulDeals) {
+        val list = mutableListOf(
+            LeaderboardEntry(0, "Антиквар_99", 48, 310, 420),
+            LeaderboardEntry(0, "КосмоБарыга", 34, 195, 280),
+            LeaderboardEntry(0, "НеоМастер", 22, 118, 165),
+            LeaderboardEntry(0, "СтарЛорд_RU", 14, 64, 90),
+            LeaderboardEntry(0, "ТехноКот", 7, 25, 38),
+            LeaderboardEntry(0, "Вы (Мастер)", playerLevel, stats.totalRestored, stats.successfulDeals, isPlayer = true)
+        )
+        list.sortedWith(
+            compareByDescending<LeaderboardEntry> { it.level }
+                .thenByDescending { it.restored }
+                .thenByDescending { it.deals }
+        ).mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 64.dp, vertical = 8.dp)
+            .background(Color(0xFF0C1220).copy(alpha = 0.93f), RoundedCornerShape(16.dp))
+            .padding(10.dp)
+    ) {
+        Text("🏆 Топ мастеров галактики", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Рейтинг: Уровень • Восстановлено • Сделки", color = Color.LightGray, fontSize = 9.sp)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(rivals) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (row.isPlayer) Color(0xFF00E5FF).copy(alpha = 0.25f) else Color(0xFF161F33),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (row.isPlayer) Color(0xFF00E5FF) else Color.Transparent,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("#${row.rank} ${row.name}", color = if (row.isPlayer) Color(0xFF00E5FF) else Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("Починено: ${row.restored} • Сделок: ${row.deals}", color = Color.LightGray, fontSize = 9.sp)
+                    }
+                    Text("Ур. ${row.level}", color = Color(0xFFFFD54F), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatisticsScreen(
+    playerLevel: Int,
+    exp: Int,
+    credits: Int,
+    crystals: Int,
+    stats: GameStatistics,
+    unlockedArtsCount: Int,
+    unlockedClientsCount: Int
+) {
+    val rows = listOf(
+        "Текущий уровень" to "$playerLevel ($exp / ${playerLevel * 220} XP)",
+        "Баланс кредитов" to "$credits 🪙",
+        "Звёздные кристаллы" to "$crystals 💎",
+        "Отреставрировано вещей" to "${stats.totalRestored}",
+        "Идеальных реставраций (100%)" to "${stats.idealRestorations}",
+        "Успешных сделок" to "${stats.successfulDeals}",
+        "Всего заработано" to "${stats.totalEarned} 🪙",
+        "Рекорд прибыли за 1 сделку" to "+${stats.bestProfit} 🪙",
+        "Вылазок на свалку" to "${stats.scavengeCount}",
+        "Визитов патруля" to "${stats.policeVisits}",
+        "Изучено артефактов" to "$unlockedArtsCount / ${GameCatalog.allArtifacts.size}",
+        "Встречено клиентов" to "$unlockedClientsCount / ${GameCatalog.allClients.size}",
+        "Время в игре" to "${stats.secondsPlayed / 60} мин ${stats.secondsPlayed % 60} сек"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 64.dp, vertical = 8.dp)
+            .background(Color(0xFF0C1220).copy(alpha = 0.93f), RoundedCornerShape(16.dp))
+            .padding(10.dp)
+    ) {
+        Text("📊 Статистика мастерской", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(modifier = Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            items(rows) { (label, value) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF161F33), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(label, color = Color.LightGray, fontSize = 10.sp)
+                    Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CodexScreen(
+    unlockedArtifacts: List<String>,
+    unlockedClients: List<String>
+) {
+    var selectedLoc by remember { mutableStateOf(LocationId.SPACE) }
+    var showCharacters by remember { mutableStateOf(false) }
+
+    val totalAll = GameCatalog.allArtifacts.size + GameCatalog.allClients.size
+    val unlockedAll = unlockedArtifacts.size + unlockedClients.size
+    val globalPct = if (totalAll > 0) (unlockedAll * 100 / totalAll) else 0
+
+    val locArts = GameCatalog.allArtifacts.filter { it.locationId == selectedLoc }
+    val locClients = GameCatalog.allClients.filter { it.locationId == selectedLoc }
+    val locUnlockedCount = locArts.count { it.id in unlockedArtifacts } + locClients.count { it.id in unlockedClients }
+    val locTotalCount = locArts.size + locClients.size
+    val locPct = if (locTotalCount > 0) (locUnlockedCount * 100 / locTotalCount) else 0
+
+    val bwMatrix = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 64.dp, vertical = 8.dp)
+            .background(Color(0xFF0C1220).copy(alpha = 0.93f), RoundedCornerShape(16.dp))
+            .padding(10.dp)
+    ) {
+        Text("📖 Кодекс коллекции: $globalPct%", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GameCatalog.locations.filter { !it.isLocked }.forEach { loc ->
+                FilterChip(
+                    selected = selectedLoc == loc.id,
+                    onClick = { selectedLoc = loc.id },
+                    label = { Text(loc.name, fontSize = 9.sp) }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Сектор: $locPct%", color = Color(0xFF00E5FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Row {
+                TextButton(onClick = { showCharacters = false }, contentPadding = PaddingValues(4.dp)) {
+                    Text("Вещи (${locArts.size})", color = if (!showCharacters) Color.Yellow else Color.Gray, fontSize = 10.sp)
+                }
+                TextButton(onClick = { showCharacters = true }, contentPadding = PaddingValues(4.dp)) {
+                    Text("Гости (${locClients.size})", color = if (showCharacters) Color.Yellow else Color.Gray, fontSize = 10.sp)
+                }
+            }
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!showCharacters) {
+                items(locArts) { art ->
+                    val isOpen = art.id in unlockedArtifacts
+                    val resId = rememberDrawableRes(art.drawableName)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .background(Color(0xFF182238), RoundedCornerShape(10.dp))
+                            .padding(6.dp)
+                    ) {
+                        if (resId != 0) {
+                            Image(
+                                painter = painterResource(id = resId),
+                                contentDescription = null,
+                                colorFilter = if (isOpen) null else bwMatrix,
+                                alpha = if (isOpen) 1f else 0.45f,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isOpen) art.name else "Не изучено",
+                            color = if (isOpen) Color.White else Color.Gray,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
+                items(locClients) { cl ->
+                    val isOpen = cl.id in unlockedClients
+                    val resId = rememberDrawableRes(cl.drawableName)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .background(Color(0xFF182238), RoundedCornerShape(10.dp))
+                            .padding(6.dp)
+                    ) {
+                        if (resId != 0) {
+                            Image(
+                                painter = painterResource(id = resId),
+                                contentDescription = null,
+                                colorFilter = if (isOpen) null else bwMatrix,
+                                alpha = if (isOpen) 1f else 0.45f,
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))
+                            )
+                        }
+                        Text(
+                            text = if (isOpen) cl.name else "Неизвестный",
+                            color = if (isOpen) Color.White else Color.Gray,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PoliceOverlayDialog(
+    location: LocationSpec,
+    fineAmount: Int,
+    canPay: Boolean,
+    onPayFine: () -> Unit,
+    onWatchAdEscape: () -> Unit
+) {
+    val copRes = rememberDrawableRes(location.policeDrawable)
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.82f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF260909)),
+            border = BorderStroke(2.dp, Color(0xFFFF1744)),
+            modifier = Modifier.fillMaxWidth(0.86f)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (copRes != 0) {
+                    Image(painter = painterResource(id = copRes), contentDescription = null, modifier = Modifier.size(110.dp))
+                }
+                Text("🚨 ${location.policeTitle}", color = Color(0xFFFF5252), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "Поступила жалоба! Оплатите штраф $fineAmount 🪙 или уладьте вопрос с патрулём.",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onPayFine,
+                    enabled = canPay,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Оплатить штраф ($fineAmount 🪙)")
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Button(
+                    onClick = onWatchAdEscape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("📺 Договориться (За рекламу)")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VipStarterModal(
+    isVipAlready: Boolean,
+    onPurchaseVip: () -> Unit,
+    onClose: () -> Unit
+) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.8f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF161D30)),
+            border = BorderStroke(2.dp, Color(0xFFFFD54F)),
+            modifier = Modifier.fillMaxWidth(0.86f)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("👑 VIP-СТАТУС МАСТЕРА", color = Color(0xFFFFD54F), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "• 100% иммунитет от охраны на всех свалках\n" +
+                        "• Максимум энергии навсегда: 15 ⚡ (реген каждые 4 мин!)\n" +
+                        "• Стартовый бонус: +150 💎 кристаллов и +6000 🪙 кредитов",
+                    color = Color.White,
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onPurchaseVip,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isVipAlready) "👑 VIP уже активен (Тест-бонус)" else "Купить VIP • 199 ₽",
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                TextButton(onClick = onClose) {
+                    Text("Закрыть", color = Color.LightGray)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BottomNavigationPanel(
+    activeScreen: String,
+    onTabSelect: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0A0E1A).copy(alpha = 0.96f))
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val tabs = listOf(
+            "Верстак" to "🔧",
+            "Локации" to "🌍",
+            "Топ" to "🏆",
+            "Статистика" to "📊",
+            "Кодекс" to "📖"
+        )
+        tabs.forEach { (id, icon) ->
+            val selected = activeScreen == id
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onTabSelect(id) }
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(icon, fontSize = 17.sp)
+                Text(
+                    text = id,
+                    color = if (selected) Color(0xFF00E5FF) else Color.Gray,
+                    fontSize = 9.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                )
+            }
+        }
+    }
+}
