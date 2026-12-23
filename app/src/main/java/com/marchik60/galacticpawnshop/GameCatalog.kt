@@ -169,24 +169,6 @@ object GameCatalog {
             policeDrawable = "char_space_police",
             policeTitle = "Инквизитор Тайного Совета",
             isLocked = true
-        ),
-        LocationSpec(
-            id = LocationId.TIME,
-            name = "Хроно-Архив",
-            subtitle = "Уровни 76–100 • Скоро в обновлении",
-            minPlayerLevel = 76,
-            maxPlayerLevel = 100,
-            regularBgs = emptyList(),
-            premiumBgs = emptyList(),
-            animBgs = emptyList(),
-            junkyardBg = "",
-            junkyardTitle = "",
-            guardDrawable = "guard_space",
-            guardTitle = "Страж времени",
-            laptopDrawable = "laptop_space",
-            policeDrawable = "char_space_police",
-            policeTitle = "Патруль Времени",
-            isLocked = true
         )
     )
 
