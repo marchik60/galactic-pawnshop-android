@@ -57,6 +57,28 @@ fun SeaArtifactMiniGame(
 }
 
 @Composable
+private fun SeaProgressBar(
+    progress: Float,
+    color: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(trackColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(clamped)
+                .background(color)
+        )
+    }
+}
+
+@Composable
 private fun SeaHeader(title: String, artRes: Int, toolRes: Int, broken: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (artRes != 0) Image(painterResource(artRes), null, modifier = Modifier.size(24.dp))
@@ -258,7 +280,7 @@ private fun SeaPhaseBarGame(
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         SeaHeader("Батискаф-фаза • ${(progress * 100).roundToInt()}%", artRes, toolRes, toolBroken)
-        GameProgressBar(
+        SeaProgressBar(
             progress = progress,
             color = Color(0xFF00E5FF),
             trackColor = Color(0xFF102A43),
