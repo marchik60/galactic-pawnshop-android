@@ -3,103 +3,38 @@ package com.marchik60.galacticpawnshop
 import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import java.util.Calendar
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
-object EconomyBalance {
-    const val MAX_OFFLINE_SECONDS = 30 * 60L
-    const val MAX_DAILY_CRYSTAL_ADS = 3
-    const val CRYSTALS_PER_AD = 5
-    const val ENERGY_COST_PER_CR = 80
-    const val ENERGY_CRYSTAL_REFILL_COST = 4
-    const val VIP_CRYSTAL_COST = 35
-    const val VIP_BONUS_CRYSTALS = 15
-    const val VIP_BONUS_CREDITS = 2500
-    const val POLICE_BRIBE_CREDITS = 450
-    const val POLICE_BRIBE_CRYSTALS = 3
-    const val GUARD_BRIBE_CREDITS = 220
-
-    fun getMaxWarehouseSlots(isVip: Boolean): Int = if (isVip) 24 else 12
-    fun getMaxShopListings(isVip: Boolean): Int = if (isVip) 8 else 4
-    fun getMaxVisitors(isVip: Boolean): Int = if (isVip) 4 else 3
-
-    fun expNeededForLevel(level: Int): Int = 100 + (level - 1) * 45
-
-    fun getClientOfferRange(
-        artifact: ArtifactSpec,
-        conditionPercent: Int,
-        trait: String,
-        isVip: Boolean
-    ): Pair<Int, Int> {
-        val condFactor = 0.5f + (conditionPercent / 100f) * 0.85f
-        val traitFactor = when (trait) {
-            "Щедрый" -> 1.25f
-            "Скупой" -> 0.82f
-            "Подозрительный" -> 0.92f
-            else -> 1.0f
-        }
-        val vipFactor = if (isVip) 1.15f else 1.0f
-        val mid = (artifact.baseValue * condFactor * traitFactor * vipFactor).toInt().coerceAtLeast(50)
-        return (mid * 0.85).toInt() to (mid * 1.22).toInt()
-    }
-
-    fun getBuyerAskTolerance(trait: String, isVip: Boolean): Float {
-        val base = when (trait) {
-            "Щедрый" -> 1.45f
-            "Скупой" -> 1.08f
-            "Подозрительный" -> 1.15f
-            else -> 1.25f
-        }
-        return if (isVip) base + 0.12f else base
-    }
-}
-
-object AdMediationStub {
-    fun showRewardedAd(
-        context: Context,
-        placement: String,
-        onRewarded: () -> Unit
-    ) {
-        onRewarded()
-    }
-
-    fun showInterstitialIfReady(
-        context: Context,
-        placement: String,
-        onShowStubUi: () -> Unit
-    ) {
-        onShowStubUi()
-    }
-}
-
-enum class PoliceViolationReason(
-    val title: String,
-    val description: String
-) {
-    HACK_JOB_REPORT(
-        "ЖАЛОБА НА КУСТАРНЫЙ РЕМОНТ",
-        "Покупатель обнаружил изоленту, жвачку и следы халтуры вместо сертифицированных запчастей! Патруль уже у дверей."
-    ),
-    BUYER_RAGE_CALL(
-        "ВЫЗОВ ПАТРУЛЯ РАЗЪЯРЁННЫМ КЛИЕНТОМ",
-        "Вы трижды сорвали торги и довели гостя до бешенства! Клиент вызвал полицию с проверкой лицензии ломбарда."
-    ),
-    CONTRABAND_SCAN(
-        "РЕЙД ТАМОЖЕННОГО КОНТРОЛЯ",
-        "Сканер зафиксировал нелегальные детали со свалки без декларации. Инспектор требует объяснений!"
-    )
+enum class MainTab {
+    SHOP, WORKSHOP, TOOLS
 }
 
 data class FloatingRewardEvent(
@@ -108,35 +43,85 @@ data class FloatingRewardEvent(
     val color: Color
 )
 
+enum class PoliceViolationReason(val title: String, val description: String) {
+    HACK_JOB_REPORT(
+        "ЖАЛОБА НА КУСТАРНЫЙ РЕМОНТ",
+        "Покупатель обнаружил халтурную пайку в артефакте и вызвал патруль сектора!"
+    ),
+    CONTRABAND_SCAN(
+        "ТРЕВОГА ПЕРИМЕТРА СВАЛКИ",
+        "Охранный дроид передал ваши координаты галактической полиции!"
+    ),
+    BUYER_RAGE_CALL(
+        "ДОНОС НЕДОВОЛЬНОГО КЛИЕНТА",
+        "Разгневанный посетитель обвинил лавку в мошенничестве с ценами!"
+    )
+}
+
+object EconomyBalance {
+    const val MAX_OFFLINE_SECONDS = 3600L
+    const val ENERGY_COST_PER_CR = 45
+    const val ENERGY_CRYSTAL_REFILL_COST = 3
+    const val MAX_DAILY_CRYSTAL_ADS = 5
+    const val CRYSTALS_PER_AD = 4
+    const val VIP_CRYSTAL_COST = 35
+    const val VIP_BONUS_CREDITS = 1500
+    const val VIP_BONUS_CRYSTALS = 10
+    const val GUARD_BRIBE_CREDITS = 180
+    const val POLICE_BRIBE_CREDITS = 320
+    const val POLICE_BRIBE_CRYSTALS = 6
+
+    fun expNeededForLevel(level: Int): Int = 100 + (level - 1) * 65
+    fun getMaxWarehouseSlots(isVip: Boolean): Int = if (isVip) 24 else 12
+    fun getMaxShopListings(isVip: Boolean): Int = if (isVip) 8 else 4
+    fun getMaxVisitors(isVip: Boolean): Int = if (isVip) 4 else 3
+
+    fun estimateArtifactValue(item: RepairItemInstance): Int {
+        val base = item.artifact.baseValue
+        val condFactor = 0.35f + (item.conditionPercent / 100f) * 0.85f
+        val hackPenalty = if (item.isHackRepaired) 0.72f else 1.0f
+        return (base * condFactor * hackPenalty).toInt().coerceAtLeast(25)
+    }
+
+    fun getBuyerAskTolerance(mood: VisitorMood, isVip: Boolean): Float {
+        val base = when (mood) {
+            VisitorMood.GENEROUS -> 1.38f
+            VisitorMood.FRIENDLY -> 1.26f
+            VisitorMood.NEUTRAL -> 1.18f
+            VisitorMood.IMPATIENT -> 1.10f
+            VisitorMood.STRICT -> 1.06f
+        }
+        return if (isVip) base + 0.12f else base
+    }
+}
+
 data class DailyRewardState(
-    val dayStamp: String,
-    val adsWatchedToday: Int
+    val adsWatchedToday: Int = 0
 )
 
 class DailyRewardManager(context: Context) {
-    private val prefs = context.getSharedPreferences("galactic_daily_rewards_v1", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("galactic_daily_v7", Context.MODE_PRIVATE)
 
     fun getState(): DailyRewardState {
-        val today = currentDayStamp()
-        val savedDay = prefs.getString("day_stamp", "") ?: ""
-        return if (savedDay != today) {
-            prefs.edit().putString("day_stamp", today).putInt("ads_watched", 0).apply()
-            DailyRewardState(today, 0)
-        } else {
-            DailyRewardState(today, prefs.getInt("ads_watched", 0))
+        val dayKey = System.currentTimeMillis() / 86_400_000L
+        val savedDay = prefs.getLong("day_key", -1L)
+        if (savedDay != dayKey) {
+            prefs.edit().putLong("day_key", dayKey).putInt("ads_count", 0).apply()
+            return DailyRewardState(0)
         }
+        return DailyRewardState(prefs.getInt("ads_count", 0))
     }
 
     fun recordAdWatched(): DailyRewardState {
-        val current = getState()
-        val nextCount = (current.adsWatchedToday + 1).coerceAtMost(EconomyBalance.MAX_DAILY_CRYSTAL_ADS)
-        prefs.edit().putString("day_stamp", current.dayStamp).putInt("ads_watched", nextCount).apply()
-        return current.copy(adsWatchedToday = nextCount)
+        val cur = getState()
+        val next = cur.adsWatchedToday + 1
+        prefs.edit().putInt("ads_count", next).apply()
+        return DailyRewardState(next)
     }
 }
 
 class SoundFeedbackHelper {
-    private val toneGen: ToneGenerator? = try {
+    private var toneGen: ToneGenerator? = try {
         ToneGenerator(AudioManager.STREAM_MUSIC, 65)
     } catch (_: Exception) {
         null
@@ -146,32 +131,55 @@ class SoundFeedbackHelper {
         if (!enabled) return
         try {
             toneGen?.startTone(ToneGenerator.TONE_PROP_ACK, 90)
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
     }
 
     fun playSuccess(enabled: Boolean) {
         if (!enabled) return
         try {
             toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP2, 140)
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
     }
 
     fun playAlarm(enabled: Boolean) {
         if (!enabled) return
         try {
-            toneGen?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 260)
-        } catch (_: Exception) {
-        }
+            toneGen?.startTone(ToneGenerator.TONE_CDMA_ABBR_ALERT, 260)
+        } catch (_: Exception) {}
     }
 
     fun release() {
         try {
             toneGen?.release()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
+        toneGen = null
     }
+}
+
+object AdMediationStub {
+    fun showRewardedAd(context: Context, placement: String, onRewarded: () -> Unit) {
+        onRewarded()
+    }
+
+    fun showInterstitialIfReady(context: Context, placement: String, onShowStubDialog: () -> Unit) {
+        onShowStubDialog()
+    }
+}
+
+@Composable
+fun rememberDrawableRes(name: String): Int {
+    val context = LocalContext.current
+    return remember(name) {
+        if (name.isBlank()) 0
+        else context.resources.getIdentifier(name, "drawable", context.packageName)
+    }
+}
+
+fun getLocationCardDrawable(locationId: LocationId): String = when (locationId) {
+    LocationId.SPACE -> "bg_space_shop"
+    LocationId.SEA -> "bg_sea_shop"
+    LocationId.WINTER -> "bg_winter_shop"
+    LocationId.MAGIC -> "bg_magic_shop"
 }
 
 @Composable
@@ -180,7 +188,13 @@ fun AnimatedSectorBackground(
     locationId: LocationId
 ) {
     val bgRes = rememberDrawableRes(bgName)
-    val isAnim = bgName.contains("_anim_")
+    val inf = rememberInfiniteTransition(label = "bg_pan")
+    val pan by inf.animateFloat(
+        initialValue = 1.02f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bg_zoom"
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (bgRes != 0) {
@@ -188,19 +202,20 @@ fun AnimatedSectorBackground(
                 painter = painterResource(id = bgRes),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            val fallbackGrad = when (locationId) {
-                LocationId.SEA -> listOf(Color(0xFF042238), Color(0xFF020C18))
-                LocationId.WINTER -> listOf(Color(0xFF102A4C), Color(0xFF061020))
-                else -> listOf(Color(0xFF131B38), Color(0xFF050812))
-            }
-            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(fallbackGrad))
+                    .graphicsLayer {
+                        scaleX = pan
+                        scaleY = pan
+                    }
             )
+        } else {
+            val grad = when (locationId) {
+                LocationId.SEA -> listOf(Color(0xFF04263B), Color(0xFF020D17))
+                LocationId.WINTER -> listOf(Color(0xFF102A4A), Color(0xFF060E1C))
+                else -> listOf(Color(0xFF0D1836), Color(0xFF050812))
+            }
+            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(grad)))
         }
 
         Box(
@@ -209,59 +224,123 @@ fun AnimatedSectorBackground(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.28f),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.42f)
+                            Color(0xFF040914).copy(alpha = 0.48f),
+                            Color(0xFF040914).copy(alpha = 0.35f),
+                            Color(0xFF040914).copy(alpha = 0.72f)
                         )
                     )
                 )
         )
 
-        AmbientLocationOverlay(
-            locationId = locationId,
-            isAnimatedBg = isAnim
-        )
+        AmbientLocationOverlay(locationId = locationId, isAnimatedBg = true)
     }
 }
 
 @Composable
-fun rememberDrawableRes(name: String): Int {
-    val context = LocalContext.current
-    return remember(name) {
-        if (name.isBlank()) return@remember 0
-        val direct = context.resources.getIdentifier(name, "drawable", context.packageName)
-        if (direct != 0) return@remember direct
-        val fallbackName = resolveToolFallbackDrawable(name)
-        if (fallbackName != null) {
-            context.resources.getIdentifier(fallbackName, "drawable", context.packageName)
-        } else {
-            0
+fun SplashIntroScreen(onFinished: () -> Unit) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, animationSpec = tween(1650, easing = FastOutSlowInEasing))
+        delay(220L)
+        onFinished()
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A1633), Color(0xFF040711))))
+            .padding(24.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("🚀", fontSize = 64.sp)
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "ГАЛАКТИЧЕСКИЙ ЛОМБАРД",
+                color = Color(0xFF00E5FF),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Скупай реликвии • Реставрируй • Торгуйся",
+                color = Color(0xFFFFD54F),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.72f)
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF16274D))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(progress.value)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF00E5FF), Color(0xFF69F0AE))))
+                )
+            }
         }
     }
 }
 
-fun resolveToolFallbackDrawable(name: String): String? = when {
-    name == "tool_hack_torch" -> "tool_solder_2"
-    name == "tool_hack_magnet" -> "tool_calib_2"
-    name == "tool_hack_fork" -> "tool_rust_1"
-    name.startsWith("tool_sp_therm_") -> "tool_solder_${name.last()}"
-    name.startsWith("tool_sp_mag_") -> "tool_calib_${name.last()}"
-    name.startsWith("tool_sp_sonic_") -> "tool_clean_${name.last()}"
-    name.startsWith("tool_sea_therm_") -> "tool_sea_solder_${name.last()}"
-    name.startsWith("tool_sea_mag_") -> "tool_sea_calib_${name.last()}"
-    name.startsWith("tool_sea_sonic_") -> "tool_sea_clean_${name.last()}"
-    else -> null
-}
+@Composable
+fun SectorTransitionOverlay(
+    targetLocation: LocationSpec,
+    onAnimationComplete: () -> Unit
+) {
+    val flight = remember { Animatable(0f) }
+    LaunchedEffect(targetLocation.id) {
+        flight.animateTo(1f, animationSpec = tween(1500, easing = FastOutSlowInEasing))
+        onAnimationComplete()
+    }
 
-fun getLocationCardDrawable(locId: LocationId): String = when (locId) {
-    LocationId.SPACE -> "loc_space_preview"
-    LocationId.SEA -> "loc_sea_preview"
-    LocationId.WINTER -> "loc_winter_preview"
-    LocationId.MAGIC -> "loc_magic_preview"
-    LocationId.TIME -> "loc_time_preview"
-}
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF050B1C), Color(0xFF0B1C3D))))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            repeat(28) { i ->
+                val x = ((i * 73) % 100) / 100f * w
+                val y = ((i * 41 + (flight.value * 900).toInt()) % 100) / 100f * h
+                drawLine(
+                    color = Color(0xFF80D8FF).copy(alpha = 0.55f),
+                    start = Offset(x, y),
+                    end = Offset(x, y + 48f),
+                    strokeWidth = 3f
+                )
+            }
+        }
 
-fun currentDayStamp(): String {
-    val cal = Calendar.getInstance()
-    return "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    translationY = (0.5f - flight.value) * 140f
+                }
+            ) {
+                Text("🚀", fontSize = 68.sp)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "ГИПЕРПРЫЖОК В СЕКТОР",
+                color = Color(0xFF00E5FF),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.2.sp
+            )
+            Text(
+                text = targetLocation.name.uppercase(),
+                color = Color(0xFFFFD54F),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
+    }
 }
