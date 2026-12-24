@@ -4,28 +4,17 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 enum class MainTab {
     SHOP, WORKSHOP, TOOLS
@@ -231,114 +220,5 @@ fun AnimatedSectorBackground(
         )
 
         AmbientLocationOverlay(locationId = locationId, isAnimatedBg = isAnimatedBg)
-    }
-}
-
-@Composable
-fun SplashIntroScreen(onFinished: () -> Unit) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.animateTo(1f, animationSpec = tween(1650, easing = FastOutSlowInEasing))
-        delay(220L)
-        onFinished()
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0A1633), Color(0xFF040711))))
-            .padding(24.dp)
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("🚀", fontSize = 64.sp)
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "ГАЛАКТИЧЕСКИЙ ЛОМБАРД",
-                color = Color(0xFF00E5FF),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Скупай реликвии • Реставрируй • Торгуйся",
-                color = Color(0xFFFFD54F),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(22.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.72f)
-                    .height(8.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF16274D))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(progress.value)
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF00E5FF), Color(0xFF69F0AE))))
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun SectorTransitionOverlay(
-    targetLocation: LocationSpec,
-    onAnimationComplete: () -> Unit
-) {
-    val flight = remember { Animatable(0f) }
-    LaunchedEffect(targetLocation.id) {
-        flight.animateTo(1f, animationSpec = tween(1500, easing = FastOutSlowInEasing))
-        onAnimationComplete()
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF050B1C), Color(0xFF0B1C3D))))
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            repeat(28) { i ->
-                val x = ((i * 73) % 100) / 100f * w
-                val y = ((i * 41 + (flight.value * 900).toInt()) % 100) / 100f * h
-                drawLine(
-                    color = Color(0xFF80D8FF).copy(alpha = 0.55f),
-                    start = Offset(x, y),
-                    end = Offset(x, y + 48f),
-                    strokeWidth = 3f
-                )
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    translationY = (0.5f - flight.value) * 140f
-                }
-            ) {
-                Text("🚀", fontSize = 68.sp)
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "ГИПЕРПРЫЖОК В СЕКТОР",
-                color = Color(0xFF00E5FF),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp
-            )
-            Text(
-                text = targetLocation.name.uppercase(),
-                color = Color(0xFFFFD54F),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black
-            )
-        }
     }
 }
