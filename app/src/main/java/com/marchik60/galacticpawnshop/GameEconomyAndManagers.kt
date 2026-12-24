@@ -7,10 +7,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,10 +26,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
 
 enum class MainTab {
     SHOP, WORKSHOP, TOOLS
@@ -79,17 +73,18 @@ object EconomyBalance {
     fun estimateArtifactValue(item: RepairItemInstance): Int {
         val base = item.artifact.baseValue
         val condFactor = 0.35f + (item.conditionPercent / 100f) * 0.85f
-        val hackPenalty = if (item.isHackRepaired) 0.72f else 1.0f
+        val hackPenalty = if (item.usedHackJob) 0.72f else 1.0f
         return (base * condFactor * hackPenalty).toInt().coerceAtLeast(25)
     }
 
-    fun getBuyerAskTolerance(mood: VisitorMood, isVip: Boolean): Float {
-        val base = when (mood) {
-            VisitorMood.GENEROUS -> 1.38f
-            VisitorMood.FRIENDLY -> 1.26f
-            VisitorMood.NEUTRAL -> 1.18f
-            VisitorMood.IMPATIENT -> 1.10f
-            VisitorMood.STRICT -> 1.06f
+    fun getBuyerAskTolerance(trait: String, isVip: Boolean): Float {
+        val base = when (trait) {
+            "Щедрый" -> 1.38f
+            "Честный" -> 1.26f
+            "Обычный" -> 1.18f
+            "Подозрительный" -> 1.12f
+            "Скупой" -> 1.06f
+            else -> 1.18f
         }
         return if (isVip) base + 0.12f else base
     }
@@ -176,16 +171,18 @@ fun rememberDrawableRes(name: String): Int {
 }
 
 fun getLocationCardDrawable(locationId: LocationId): String = when (locationId) {
-    LocationId.SPACE -> "bg_space_shop"
-    LocationId.SEA -> "bg_sea_shop"
-    LocationId.WINTER -> "bg_winter_shop"
-    LocationId.MAGIC -> "bg_magic_shop"
+    LocationId.SPACE -> "bg_pawnshop_01"
+    LocationId.SEA -> "bg_sea_01"
+    LocationId.WINTER -> "bg_winter_01"
+    LocationId.MAGIC -> "bg_pawnshop_02"
+    LocationId.TIME -> "bg_pawnshop_03"
 }
 
 @Composable
 fun AnimatedSectorBackground(
     bgName: String,
-    locationId: LocationId
+    locationId: LocationId,
+    isAnimatedBg: Boolean = true
 ) {
     val bgRes = rememberDrawableRes(bgName)
     val inf = rememberInfiniteTransition(label = "bg_pan")
@@ -205,8 +202,9 @@ fun AnimatedSectorBackground(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = pan
-                        scaleY = pan
+                        val scale = if (isAnimatedBg) pan else 1.02f
+                        scaleX = scale
+                        scaleY = scale
                     }
             )
         } else {
@@ -232,7 +230,7 @@ fun AnimatedSectorBackground(
                 )
         )
 
-        AmbientLocationOverlay(locationId = locationId, isAnimatedBg = true)
+        AmbientLocationOverlay(locationId = locationId, isAnimatedBg = isAnimatedBg)
     }
 }
 
