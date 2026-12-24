@@ -2,6 +2,8 @@ package com.marchik60.galacticpawnshop
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
+import org.json.JSONArray
+import org.json.JSONObject
 
 enum class LocationId { SPACE, SEA, WINTER, MAGIC, TIME }
 
@@ -270,6 +272,10 @@ class GamePrefsStorage(context: Context) {
         get() = prefs.getBoolean("is_vip", false)
         set(v) = prefs.edit().putBoolean("is_vip", v).apply()
 
+    var currentLocation: LocationId
+        get() = LocationId.entries.firstOrNull { it.name == prefs.getString("current_location", "SPACE") } ?: LocationId.SPACE
+        set(v) = prefs.edit().putString("current_location", v.name).apply()
+
     var selectedBg: String
         get() = prefs.getString("selected_bg", "bg_pawnshop_01") ?: "bg_pawnshop_01"
         set(v) = prefs.edit().putString("selected_bg", v).apply()
@@ -278,7 +284,14 @@ class GamePrefsStorage(context: Context) {
         get() = prefs.getBoolean("sound_enabled", true)
         set(v) = prefs.edit().putBoolean("sound_enabled", v).apply()
 
-    /** Очередь последних 5 сыгранных мини-игр для защиты от повторов подряд */
+    var animatedBgEnabled: Boolean
+        get() = prefs.getBoolean("animated_bg", true)
+        set(v) = prefs.edit().putBoolean("animated_bg", v).apply()
+
+    var lastActiveTimestamp: Long
+        get() = prefs.getLong("last_active_ts", System.currentTimeMillis())
+        set(v) = prefs.edit().putLong("last_active_ts", v).apply()
+
     var recentMinigameIds: List<String>
         get() = prefs.getString("recent_minigame_ids", "")
             ?.split(",")
@@ -291,5 +304,156 @@ class GamePrefsStorage(context: Context) {
 
     fun saveUnlockedSet(key: String, set: Set<String>) {
         prefs.edit().putStringSet(key, set).apply()
+    }
+
+    fun saveOwnedTools(tools: List<OwnedToolState>) {
+        val arr = JSONArray()
+        tools.forEach {
+            arr.put(JSONObject().apply {
+                put("id", it.spec.id)
+                put("durability", it.durability)
+            })
+        }
+        prefs.edit().putString("owned_tools_json", arr.toString()).apply()
+    }
+
+    fun loadOwnedTools(): List<OwnedToolState> {
+        val raw = prefs.getString("owned_tools_json", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val result = mutableListOf<OwnedToolState>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val spec = GameCatalog.allTools.firstOrNull { it.id == obj.optString("id") } ?: continue
+                result.add(OwnedToolState(spec, obj.optInt("durability", spec.maxDurability)))
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveInventory(items: List<RepairItemInstance>) {
+        val arr = JSONArray()
+        items.forEach { arr.put(itemToJson(it)) }
+        prefs.edit().putString("inventory_json", arr.toString()).apply()
+    }
+
+    fun loadInventory(): List<RepairItemInstance> {
+        val raw = prefs.getString("inventory_json", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val result = mutableListOf<RepairItemInstance>()
+            for (i in 0 until arr.length()) {
+                jsonToItem(arr.optJSONObject(i))?.let { result.add(it) }
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveListings(listings: List<ShopListing>) {
+        val arr = JSONArray()
+        listings.forEach {
+            arr.put(JSONObject().apply {
+                put("uid", it.uid)
+                put("item", itemToJson(it.item))
+                put("customTitle", it.customTitle)
+                put("askPrice", it.askPrice)
+            })
+        }
+        prefs.edit().putString("listings_json", arr.toString()).apply()
+    }
+
+    fun loadListings(): List<ShopListing> {
+        val raw = prefs.getString("listings_json", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val result = mutableListOf<ShopListing>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val item = jsonToItem(obj.optJSONObject("item")) ?: continue
+                result.add(
+                    ShopListing(
+                        uid = obj.optString("uid", item.uid),
+                        item = item,
+                        customTitle = obj.optString("customTitle", item.artifact.name),
+                        askPrice = obj.optInt("askPrice", item.artifact.baseValue)
+                    )
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveStats(stats: GameStatistics) {
+        val obj = JSONObject().apply {
+            put("totalRestored", stats.totalRestored)
+            put("successfulDeals", stats.successfulDeals)
+            put("idealRestorations", stats.idealRestorations)
+            put("bestProfit", stats.bestProfit)
+            put("totalEarned", stats.totalEarned)
+            put("scavengeCount", stats.scavengeCount)
+            put("policeVisits", stats.policeVisits)
+            put("secondsPlayed", stats.secondsPlayed)
+        }
+        prefs.edit().putString("stats_json", obj.toString()).apply()
+    }
+
+    fun loadStats(): GameStatistics {
+        val raw = prefs.getString("stats_json", null) ?: return GameStatistics()
+        return try {
+            val obj = JSONObject(raw)
+            GameStatistics(
+                totalRestored = obj.optInt("totalRestored", 0),
+                successfulDeals = obj.optInt("successfulDeals", 0),
+                idealRestorations = obj.optInt("idealRestorations", 0),
+                bestProfit = obj.optInt("bestProfit", 0),
+                totalEarned = obj.optInt("totalEarned", 0),
+                scavengeCount = obj.optInt("scavengeCount", 0),
+                policeVisits = obj.optInt("policeVisits", 0),
+                secondsPlayed = obj.optLong("secondsPlayed", 0L)
+            )
+        } catch (_: Exception) {
+            GameStatistics()
+        }
+    }
+
+    fun resetAll() {
+        prefs.edit().clear().apply()
+    }
+
+    private fun itemToJson(item: RepairItemInstance): JSONObject = JSONObject().apply {
+        put("uid", item.uid)
+        put("artifactId", item.artifact.id)
+        put("conditionPercent", item.conditionPercent)
+        put("activeDamage", item.activeDamage.name)
+        put("secondaryPending", item.secondaryPending?.name ?: "")
+        put("usedHackJob", item.usedHackJob)
+        put("isCompleted", item.isCompleted)
+        put("source", item.source)
+    }
+
+    private fun jsonToItem(obj: JSONObject?): RepairItemInstance? {
+        if (obj == null) return null
+        val art = GameCatalog.allArtifacts.firstOrNull { it.id == obj.optString("artifactId") }
+            ?: GameCatalog.allArtifacts.first()
+        val active = DamageType.entries.firstOrNull { it.name == obj.optString("activeDamage") }
+            ?: art.primaryDamage
+        val secName = obj.optString("secondaryPending", "")
+        val secondary = if (secName.isBlank()) null else DamageType.entries.firstOrNull { it.name == secName }
+        return RepairItemInstance(
+            uid = obj.optString("uid", ""),
+            artifact = art,
+            conditionPercent = obj.optInt("conditionPercent", 50),
+            activeDamage = active,
+            secondaryPending = secondary,
+            usedHackJob = obj.optBoolean("usedHackJob", false),
+            isCompleted = obj.optBoolean("isCompleted", false),
+            source = obj.optString("source", "Клиент")
+        )
     }
 }
