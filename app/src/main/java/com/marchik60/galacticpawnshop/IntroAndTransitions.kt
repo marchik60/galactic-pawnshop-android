@@ -440,7 +440,7 @@ fun FallbackPawnshopRocketCanvas(
 
         val nosePath = Path().apply {
             moveTo(w * 0.72f, h * 0.30f)
-            quadraticTo(w * 0.96f, h * 0.50f, w * 0.72f, h * 0.70f)
+            quadraticBezierTo(w * 0.96f, h * 0.50f, w * 0.72f, h * 0.70f)
             close()
         }
         drawPath(nosePath, Brush.horizontalGradient(listOf(Color(0xFFFF6D00), Color(0xFFFFD54F))))
