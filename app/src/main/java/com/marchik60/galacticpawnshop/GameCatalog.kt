@@ -2,7 +2,7 @@ package com.marchik60.galacticpawnshop
 
 object GameCatalog {
 
-    // 11 категорий × 3 покупных уровня (+1 бесплатный/халява = 4 уровня на категорию) = 33 покупных инструмента для Космоса
+    // 11 категорий × 3 покупных уровня = 33 покупных инструмента для Космоса
     val spaceTools: List<ToolSpec> = listOf(
         ToolSpec("sp_clean_1", "Старая тряпка", LocationId.SPACE, DamageType.DUST, 1, "tool_clean_1", 120, 0, 38, 1.0f, "ПОРВАНА", "Зашить дырку", "Космо-ветошь. Ресурс на 2–3 артефакта."),
         ToolSpec("sp_clean_2", "Турбо-щётка", LocationId.SPACE, DamageType.DUST, 2, "tool_clean_2", 1100, 4, 85, 1.65f, "ОБЛЫСЕЛА", "Перебить ворс", "Орбитальная щётка. Ресурс на 5–6 вещей."),
@@ -49,7 +49,7 @@ object GameCatalog {
         ToolSpec("sp_sonic_3", "Гармонический излучатель", LocationId.SPACE, DamageType.ULTRASONIC, 3, "tool_sp_sonic_3", 4950, 34, Int.MAX_VALUE, 2.68f, "", "", "Квантовый акустический резонанс. Бесконечная прочность.")
     )
 
-    // 11 категорий × 3 покупных уровня (+1 бесплатный/халява = 4 уровня на категорию) = 33 покупных инструмента для Глубин
+    // 11 категорий × 3 покупных уровня = 33 покупных инструмента для Глубин
     val seaTools: List<ToolSpec> = listOf(
         ToolSpec("sea_clean_1", "Морская губка", LocationId.SEA, DamageType.DUST, 1, "tool_sea_clean_1", 140, 0, 38, 1.0f, "ПОРВАНА", "Промыть губку", "Натуральная губка от ила. Хватает на 2–3 вещи."),
         ToolSpec("sea_clean_2", "Турбо-ёрш", LocationId.SEA, DamageType.DUST, 2, "tool_sea_clean_2", 1200, 5, 85, 1.65f, "ЗАБИТ ТИНОЙ", "Очистить лопасти", "Подводная щётка. Ресурс на 5–6 вещей."),
@@ -96,7 +96,7 @@ object GameCatalog {
         ToolSpec("sea_sonic_3", "Жемчужный резонатор Сирены", LocationId.SEA, DamageType.ULTRASONIC, 3, "tool_sea_sonic_3", 5150, 35, Int.MAX_VALUE, 2.68f, "", "", "Песнь глубин очищает любой артефакт. Бесконечная прочность.")
     )
 
-    // 8 категорий × 3 уровня = 24 инструмента для Зимы
+    // Строго 8 базовых категорий × 3 уровня = 24 инструмента для Зимы (никаких лишних категорий)
     val winterTools: List<ToolSpec> = listOf(
         ToolSpec("win_clean_1", "Пуховая варежка", LocationId.WINTER, DamageType.DUST, 1, "tool_win_clean_1", 120, 0, 38, 1.0f, "ПРОМОКЛА", "Просушить шерсть", "Смахивает снег и изморозь. На 2–3 вещи."),
         ToolSpec("win_clean_2", "Щётка с бубенцом", LocationId.WINTER, DamageType.DUST, 2, "tool_win_clean_2", 1050, 4, 85, 1.65f, "РАСТРЕПАЛАСЬ", "Причесать ворс", "Праздничная щетка эльфов. На 5–6 вещей."),
@@ -234,7 +234,7 @@ object GameCatalog {
         )
     )
 
-    // 40 космических артефактов — поломки строго по материалу и устройству каждого предмета
+    // 40 космических артефактов -> привязаны ко всем 24 космическим мини-играм sp_mg_01..24
     val spaceArtifacts: List<ArtifactSpec> = listOf(
         ArtifactSpec("sp_battery", "Ионная батарея", "Энергоблок малого челнока", 260, ItemRarity.COMMON, LocationId.SPACE, "item_battery", DamageType.ENERGY, DamageType.DUST, minigameId = "sp_mg_01"),
         ArtifactSpec("sp_bio_filter", "Био-фильтр станции", "Очиститель атмосферы от спор", 310, ItemRarity.COMMON, LocationId.SPACE, "item_bio_filter", DamageType.CHEM, DamageType.ULTRASONIC, minigameId = "sp_mg_02"),
@@ -278,7 +278,7 @@ object GameCatalog {
         ArtifactSpec("sp_smartphone", "Древний смартфон", "Стеклянный моноблок начала XXI века", 360, ItemRarity.COMMON, LocationId.SPACE, "item_smartphone", DamageType.CRACK, DamageType.ENERGY, minigameId = "sp_mg_06")
     )
 
-    // 30 подводных артефактов — поломки строго по материалу (керамика, стекло, раковина, янтарь, жемчуг не ломаются по электронике!)
+    // 30 подводных артефактов -> привязаны ко всем 24 подводным мини-играм sea_mg_01..24
     val seaArtifacts: List<ArtifactSpec> = listOf(
         ArtifactSpec("sea_01", "Бронзовый секстант", "Поднято со дна Глубоководного сектора.", 680, ItemRarity.RARE, LocationId.SEA, "item_sea_01", DamageType.CALIB, DamageType.RUST, minigameId = "sea_mg_01"),
         ArtifactSpec("sea_02", "Древнегреческая амфора", "Поднято со дна Глубоководного сектора.", 390, ItemRarity.COMMON, LocationId.SEA, "item_sea_02", DamageType.CRACK, DamageType.CHEM, minigameId = "sea_mg_02"),
@@ -312,7 +312,7 @@ object GameCatalog {
         ArtifactSpec("sea_30", "Сердце Океана", "Эксклюзив со дна: артефакт древней цивилизации.", 1800, ItemRarity.LEGENDARY, LocationId.SEA, "item_sea_30", DamageType.ENERGY, DamageType.MAGNETIC, junkyardOnly = true, minigameId = "sea_mg_08")
     )
 
-    // 10 новогодних артефактов — поломки строго по материалу (только 8 базовых зимних категорий)
+    // Новогодние артефакты — строго 8 базовых зимних категорий поломок
     val winterArtifacts: List<ArtifactSpec> = listOf(
         ArtifactSpec("winter_01", "Волшебный снежный шар", "Эксклюзив из сугроба: редкая новогодняя реликвия.", 1500, ItemRarity.LEGENDARY, LocationId.WINTER, "item_winter_01", DamageType.CRACK, DamageType.DUST, junkyardOnly = true, minigameId = "win_mg_01"),
         ArtifactSpec("winter_02", "Часы «Без пяти полночь»", "Праздничный артефакт Полярной Резиденции.", 750, ItemRarity.RARE, LocationId.WINTER, "item_winter_02", DamageType.MECH, DamageType.CALIB, minigameId = "win_mg_02"),
@@ -328,29 +328,153 @@ object GameCatalog {
 
     val allArtifacts: List<ArtifactSpec> = spaceArtifacts + seaArtifacts + winterArtifacts
 
-    // 15 уникальных стелс-мини-игр на свалках (по 5 на сектор)
-    val scavengeNodes: List<ScavengeNodeSpec> = listOf(
-        ScavengeNodeSpec("junk_sp_1", LocationId.SPACE, "Люк грузового отсека", "Взломай засов отсека, пока дрон смотрит в сторону", 14f, 4.4f, 0),
-        ScavengeNodeSpec("junk_sp_2", LocationId.SPACE, "Радиоактивный контейнер", "Извлеки капсулу со свалки под прицелом прожектора", 13f, 4.0f, 1),
-        ScavengeNodeSpec("junk_sp_3", LocationId.SPACE, "Обломки турели «Страж»", "Открути 4 стопорных болта кожуха до обхода патруля", 15f, 4.6f, 2),
-        ScavengeNodeSpec("junk_sp_4", LocationId.SPACE, "Терминал чёрного рынка", "Расшифруй ячейку хранения в темноте", 12f, 3.8f, 3),
-        ScavengeNodeSpec("junk_sp_5", LocationId.SPACE, "Магнитная ловушка обломков", "Подтяни тросом редкий ящик, не создавая шума", 14f, 4.2f, 4),
+    // 15 мини-игр для свалки (по 5 на каждую локацию, лимит 60 секунд на прохождение)
+    val scavengeMinigames: List<ScavengeMinigameSpec> = listOf(
+        // === КОСМОС (5) ===
+        ScavengeMinigameSpec(
+            id = "junk_sp_1",
+            locationId = LocationId.SPACE,
+            title = "Взлом кодового кольца шлюза",
+            taskHint = "Успей за 60 сек! Нажимай, когда бегунок в зелёном секторе (4 кольца).",
+            mechanic = ScavengeMechanic.SPACE_LOCK_RINGS,
+            timeLimitSec = 60,
+            accentHex = 0xFF00E5FF
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sp_2",
+            locationId = LocationId.SPACE,
+            title = "Отключение реле лазерной сетки",
+            taskHint = "Нажимай на мигающие узлы контура по порядку до конца таймера!",
+            mechanic = ScavengeMechanic.SPACE_WIRE_CUT_ORDER,
+            timeLimitSec = 60,
+            accentHex = 0xFFFF5252
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sp_3",
+            locationId = LocationId.SPACE,
+            title = "Разбор завала грузового отсека",
+            taskHint = "Смахивай пальцем обломки обшивки в стороны, чтобы открыть контейнер!",
+            mechanic = ScavengeMechanic.SPACE_DEBRIS_SWEEP,
+            timeLimitSec = 60,
+            accentHex = 0xFF69F0AE
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sp_4",
+            locationId = LocationId.SPACE,
+            title = "Разрядка охранного маяка",
+            taskHint = "Быстро кликай по перегруженным ячейкам, чтобы погасить сигнал тревоги!",
+            mechanic = ScavengeMechanic.SPACE_CAPACITOR_TAP,
+            timeLimitSec = 60,
+            accentHex = 0xFFFFD54F
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sp_5",
+            locationId = LocationId.SPACE,
+            title = "Глушение частоты дрона-патруля",
+            taskHint = "Зажми палец и удерживай волну глушилки в зелёном окне!",
+            mechanic = ScavengeMechanic.SPACE_FREQ_HOLD,
+            timeLimitSec = 60,
+            accentHex = 0xFFE040FB
+        ),
 
-        ScavengeNodeSpec("junk_sea_1", LocationId.SEA, "Трюм затонувшего галеона", "Отопри ржавый засов трюма мимо фонаря водолаза", 14f, 4.5f, 0),
-        ScavengeNodeSpec("junk_sea_2", LocationId.SEA, "Коралловая расщелина", "Вытяни находку из густых водорослей без мути", 13f, 4.1f, 1),
-        ScavengeNodeSpec("junk_sea_3", LocationId.SEA, "Иллюминатор батискафа", "Сними латунные барашки люка, замирая при луче", 15f, 4.7f, 2),
-        ScavengeNodeSpec("junk_sea_4", LocationId.SEA, "Алтарь Атлантиды", "Совмести морские глифы замка под толщей воды", 12f, 3.9f, 3),
-        ScavengeNodeSpec("junk_sea_5", LocationId.SEA, "Якорная цепь призрака", "Вытащи сундук лебёдкой, пока сторож отвернулся", 14f, 4.3f, 4),
+        // === ГЛУБИНЫ (5) ===
+        ScavengeMinigameSpec(
+            id = "junk_sea_1",
+            locationId = LocationId.SEA,
+            title = "Сонарный поиск затонувшего сундука",
+            taskHint = "Сканируй дно нажатиями и найди сундук в иле до приплыва патруля!",
+            mechanic = ScavengeMechanic.SEA_SONAR_HUNT,
+            timeLimitSec = 60,
+            accentHex = 0xFF18FFFF
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sea_2",
+            locationId = LocationId.SEA,
+            title = "Стравливание давления гермолюка",
+            taskHint = "Поверни вентили давления точно на зелёные отметки!",
+            mechanic = ScavengeMechanic.SEA_VALVE_ALIGN,
+            timeLimitSec = 60,
+            accentHex = 0xFF40C4FF
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sea_3",
+            locationId = LocationId.SEA,
+            title = "Вскрытие гигантской тридакны",
+            taskHint = "Быстрыми тапами расколи створки раковины за 1 минуту!",
+            mechanic = ScavengeMechanic.SEA_CLAM_PRY_TAP,
+            timeLimitSec = 60,
+            accentHex = 0xFFFFAB40
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sea_4",
+            locationId = LocationId.SEA,
+            title = "Проводка клешни в течении",
+            taskHint = "Перетащи манипулятор к капсуле сквозь подводное течение!",
+            mechanic = ScavengeMechanic.SEA_CURRENT_GUIDE,
+            timeLimitSec = 60,
+            accentHex = 0xFF64FFDA
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_sea_5",
+            locationId = LocationId.SEA,
+            title = "Активация рун алтаря Атлантиды",
+            taskHint = "Поочерёдно зажги все морские глифы замка!",
+            mechanic = ScavengeMechanic.SEA_GLYPH_SEQUENCE,
+            timeLimitSec = 60,
+            accentHex = 0xFFFFD54F
+        ),
 
-        ScavengeNodeSpec("junk_win_1", LocationId.WINTER, "Занесённый почтовый ящик", "Отогрей замок посылки, пока эльф пьёт какао", 15f, 4.8f, 0),
-        ScavengeNodeSpec("junk_win_2", LocationId.WINTER, "Тайник под ледяной аркой", "Выкопай подарок из плотного наста бесшумно", 14f, 4.4f, 1),
-        ScavengeNodeSpec("junk_win_3", LocationId.WINTER, "Сорвавшийся мешок саней", "Развяжи 4 ледяных узла до звона бубенцов", 15f, 4.6f, 2),
-        ScavengeNodeSpec("junk_win_4", LocationId.WINTER, "Полярный сейф-шкатулка", "Подбери код гирлянды, замирая при свете фонаря", 13f, 4.0f, 3),
-        ScavengeNodeSpec("junk_win_5", LocationId.WINTER, "Полынья северного сияния", "Подцепи багром запечатанный тубус со льда", 14f, 4.3f, 4)
+        // === ЗИМА (5) ===
+        ScavengeMinigameSpec(
+            id = "junk_win_1",
+            locationId = LocationId.WINTER,
+            title = "Бурение ледяного керна",
+            taskHint = "Удерживай бур, отпуская при перегреве выше оранжевой черты!",
+            mechanic = ScavengeMechanic.WINTER_ICE_DRILL,
+            timeLimitSec = 60,
+            accentHex = 0xFF80D8FF
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_win_2",
+            locationId = LocationId.WINTER,
+            title = "Расчистка снежного завала",
+            taskHint = "Води пальцем по сугробу, чтобы откопать посылку за 60 сек!",
+            mechanic = ScavengeMechanic.WINTER_SNOW_CLEAR,
+            timeLimitSec = 60,
+            accentHex = 0xFFE0F7FA
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_win_3",
+            locationId = LocationId.WINTER,
+            title = "Подбор шифра крио-сейфа",
+            taskHint = "Вращай диск замка и фиксируй зелёные метки ригелей!",
+            mechanic = ScavengeMechanic.WINTER_FROST_DIAL,
+            timeLimitSec = 60,
+            accentHex = 0xFFFFD54F
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_win_4",
+            locationId = LocationId.WINTER,
+            title = "Развязывание ледяных узлов саней",
+            taskHint = "Быстро кликай по замёрзшим узлам, чтобы открыть мешок!",
+            mechanic = ScavengeMechanic.WINTER_KNOT_UNTIE,
+            timeLimitSec = 60,
+            accentHex = 0xFFFF80AB
+        ),
+        ScavengeMinigameSpec(
+            id = "junk_win_5",
+            locationId = LocationId.WINTER,
+            title = "Глушение полярного метео-маяка",
+            taskHint = "Замкни все обледеневшие реле передатчика по очереди!",
+            mechanic = ScavengeMechanic.WINTER_BEACON_JAM,
+            timeLimitSec = 60,
+            accentHex = 0xFF69F0AE
+        )
     )
 
-    fun getScavengeNodesFor(locationId: LocationId): List<ScavengeNodeSpec> =
-        scavengeNodes.filter { it.locationId == locationId }.ifEmpty { scavengeNodes.filter { it.locationId == LocationId.SPACE } }
+    fun getScavengeMinigamesFor(locationId: LocationId): List<ScavengeMinigameSpec> =
+        scavengeMinigames.filter { it.locationId == locationId }
+            .ifEmpty { scavengeMinigames.filter { it.locationId == LocationId.SPACE } }
 
     val spaceClients: List<ClientSpec> = listOf(
         ClientSpec("sp_c1", "Андроид-гейша", "Артистка орбитального театра", LocationId.SPACE, "char_android_geisha", "Щедрый"),
@@ -419,5 +543,105 @@ object GameCatalog {
         "Инструкция от тостера на неизвестном языке (+10 🪙).",
         "Погнутая вилка из столовой орбитальной станции (+18 🪙).",
         "Старый календарь за 2026 год с отметкой «Сделать игру» (+25 🪙)."
+    )
+
+    val codexCategories: List<CodexCategory> = listOf(
+        CodexCategory(
+            id = "shop",
+            icon = "🏪",
+            title = "Лавка, посетители и торг",
+            accentHex = 0xFFFFD54F,
+            entries = listOf(
+                CodexEntry(
+                    title = "Как работают посетители в зале",
+                    badge = "СДЕЛКИ",
+                    summary = "В ломбард заходят поставщики с поломанными вещами и покупатели, желающие купить товар с витрины.",
+                    tips = listOf(
+                        "Используйте ползунок цены, чтобы сбить цену покупки или поднять цену продажи.",
+                        "Следите за показателем «Шанс сделки»: при двух неудачных попытках торга клиент уйдёт.",
+                        "Щедрые клиенты готовы платить существенно выше номинала."
+                    )
+                ),
+                CodexEntry(
+                    title = "Голо-витрина и пассивные продажи",
+                    badge = "ВИТРИНА",
+                    summary = "Отреставрированные артефакты можно выставить на витрину по выбранной цене.",
+                    tips = listOf(
+                        "Пока вы работаете в мастерской или на свалке, покупатели периодически забирают товары с витрины сами.",
+                        "Открывайте новые уровни и VIP, чтобы увеличить вместимость витрины и склада."
+                    )
+                )
+            )
+        ),
+        CodexCategory(
+            id = "repair",
+            icon = "🔧",
+            title = "Мастерская, инструменты и прочность",
+            accentHex = 0xFF00E5FF,
+            entries = listOf(
+                CodexEntry(
+                    title = "72 уникальные мини-игры реставрации",
+                    badge = "ВЕРСТАК",
+                    summary = "В каждом из трёх секторов (Космос, Глубины, Зима) доступно по 24 уникальных мини-игры ремонта.",
+                    tips = listOf(
+                        "В Космосе и Глубинах действует 11 категорий поломок.",
+                        "В Полярной Резиденции (Зима) используется строго 8 базовых категорий поломок.",
+                        "Инструменты 3-го уровня обладают бесконечной прочностью и скоростью x2.5–x2.75."
+                    )
+                ),
+                CodexEntry(
+                    title = "Износ и починка инструментов",
+                    badge = "ПРОЧНОСТЬ",
+                    summary = "Инструменты 1-го и 2-го уровней расходуют прочность при каждом ремонте.",
+                    tips = listOf(
+                        "Когда прочность падает до нуля, инструмент блокируется — почините его за кредиты прямо на верстаке или во вкладке инструментов.",
+                        "Прочность всех инструментов автоматически сохраняется между запусками игры."
+                    )
+                ),
+                CodexEntry(
+                    title = "Дедовский способ (кустарный ремонт)",
+                    badge = "РИСК ПОЛИЦИИ",
+                    summary = "Если нужного инструмента нет, можно починить вещь подручными средствами, но с потерей качества.",
+                    tips = listOf(
+                        "Кустарный ремонт снижает итоговую стоимость артефакта и может привлечь проверку полиции.",
+                        "Держите под рукой резерв кредитов на случай инспекции."
+                    )
+                )
+            )
+        ),
+        CodexCategory(
+            id = "scavenge",
+            icon = "🛸",
+            title = "Вылазки на свалку (60 секунд)",
+            accentHex = 0xFFFF5252,
+            entries = listOf(
+                CodexEntry(
+                    title = "15 мини-игр на время (по 5 на локацию)",
+                    badge = "ТАЙМЕР 1:00",
+                    summary = "Вылазка тратит энергию ⚡ и запускает одну из 5 уникальных мини-игр текущего сектора на 60 секунд.",
+                    tips = listOf(
+                        "Если успеете выполнить задачу мини-игры до истечения минуты — получите редкий артефакт на склад.",
+                        "Если время 00:00 выйдет — сработает сигнализация и вас перехватит охрана!"
+                    )
+                )
+            )
+        ),
+        CodexCategory(
+            id = "sectors",
+            icon = "🌌",
+            title = "Сектора, перелёты и офлайн-доход",
+            accentHex = 0xFF69F0AE,
+            entries = listOf(
+                CodexEntry(
+                    title = "Три игровых сектора",
+                    badge = "ЛОКАЦИИ",
+                    summary = "Переключайтесь между Космическим, Глубоководным и Полярным секторами в окне выбора локаций.",
+                    tips = listOf(
+                        "В каждом секторе свой набор артефактов, инструментов, клиентов, стражей и фонов лавки.",
+                        "Во время вашего отсутствия лавка продолжает приносить офлайн-доход."
+                    )
+                )
+            )
+        )
     )
 }
