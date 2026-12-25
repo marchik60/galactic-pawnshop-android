@@ -233,7 +233,7 @@ fun AnimatedCounterText(
 
 @Composable
 fun HoloShowcaseCapsule(
-    listing: MarketListing,
+    listing: ShopListing,
     onRemove: () -> Unit
 ) {
     val inf = rememberInfiniteTransition(label = "holo_capsule")
@@ -323,7 +323,7 @@ fun HoloShowcaseCapsule(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             Text(
-                text = listing.item.artifact.name,
+                text = listing.customTitle.ifBlank { listing.item.artifact.name },
                 color = Color.White,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
