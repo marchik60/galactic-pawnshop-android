@@ -2,6 +2,7 @@ package com.marchik60.galacticpawnshop
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -65,14 +69,58 @@ data class ArtifactMinigameSpec(
     val nodeCount: Int = 5
 )
 
+internal fun DrawScope.drawCyberGrid(color: Color, alpha: Float = 0.08f, stepDp: Float = 22f) {
+    val step = stepDp.dp.toPx().coerceAtLeast(8f)
+    val lineColor = color.copy(alpha = alpha)
+    var x = 0f
+    while (x <= size.width) {
+        drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+        x += step
+    }
+    var y = 0f
+    while (y <= size.height) {
+        drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+        y += step
+    }
+}
+
+@Composable
+fun GlassBevelPanel(
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1226).copy(alpha = 0.96f)),
+        border = BorderStroke(
+            width = 1.5.dp,
+            brush = Brush.verticalGradient(
+                listOf(accentColor, accentColor.copy(alpha = 0.35f))
+            )
+        ),
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.shadow(16.dp, RoundedCornerShape(20.dp))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(accentColor.copy(alpha = 0.12f), Color.Transparent)
+                    )
+                )
+                .padding(16.dp),
+            content = content
+        )
+    }
+}
+
 object MinigameRegistry {
 
-    // Временная память последних 5 сыгранных мини-игр в текущей сессии + синхронизация с GamePrefsStorage
     private val sessionRecentIds = ArrayDeque<String>(6)
     private var lastPickedSignature: String = ""
     private var lastPickedSpec: ArtifactMinigameSpec? = null
 
-    // 24 уникальные мини-игры Космоса + 24 Глубин + 10 Зимы = 58 реставрационных сценариев
     val specs: Map<String, ArtifactMinigameSpec> = buildMap {
         fun add(
             id: String,
@@ -152,7 +200,6 @@ object MinigameRegistry {
         add("win_mg_10", LocationId.WINTER, "Наведение на Северное сияние", "Совместите вектор компаса с контрольной точкой", MinigameArchetype.DIAL_ALIGN, 0xFF69F0AE, 0xFF80D8FF, 6)
     }
 
-    /** Логичная совместимость типов поломок с архетипами мини-игр */
     fun archetypesForDamage(damageType: DamageType): Set<MinigameArchetype> = when (damageType) {
         DamageType.DUST -> setOf(MinigameArchetype.WIPE_SURFACE, MinigameArchetype.CHIP_CRUST)
         DamageType.RUST -> setOf(MinigameArchetype.CHIP_CRUST, MinigameArchetype.WIPE_SURFACE, MinigameArchetype.THERMAL_TEMPER)
@@ -167,9 +214,6 @@ object MinigameRegistry {
         DamageType.ULTRASONIC -> setOf(MinigameArchetype.SONIC_DISSOLVE, MinigameArchetype.WIPE_SURFACE, MinigameArchetype.PULSE_HOLD)
     }
 
-    /**
-     * Выбирает логичную под артефакт и поломку мини-игру, исключая 5 последних сыгранных подряд.
-     */
     fun forArtifact(
         artifact: ArtifactSpec,
         activeDamage: DamageType = artifact.primaryDamage,
@@ -189,15 +233,12 @@ object MinigameRegistry {
         val locationPool = specs.values.filter { it.locationId == artifact.locationId }
             .ifEmpty { specs.values.toList() }
 
-        // 1. Локация + логичный архетип поломки + не игралась последние 5 раз
         val strictNonRecent = locationPool.filter {
             it.archetype in allowedArchetypes && it.id !in recent
         }
-        // 2. Любой логичный архетип поломки из всех локаций + не игралась последние 5 раз
         val crossLocNonRecent = specs.values.filter {
             it.archetype in allowedArchetypes && it.id !in recent
         }
-        // 3. Любая мини-игра локации, не игравшаяся последние 5 раз
         val locationNonRecent = locationPool.filter { it.id !in recent }
 
         val candidatePool = when {
@@ -209,13 +250,8 @@ object MinigameRegistry {
 
         val chosen = candidatePool.random()
 
-        // Сохраняем в историю последних 5 мини-игр
         if (sessionRecentIds.size >= 5) sessionRecentIds.removeFirst()
         sessionRecentIds.addLast(chosen.id)
-        prefs?.let {
-            val updated = (it.recentMinigameIds + chosen.id).distinct().takeLast(5)
-            it.recentMinigameIds = updated
-        }
 
         lastPickedSignature = signature
         lastPickedSpec = chosen
@@ -223,9 +259,6 @@ object MinigameRegistry {
     }
 }
 
-/**
- * Уникальный интерактивный реставрационный стенд для каждого из 58 сценариев
- */
 @Composable
 fun ArtifactMinigameStage(
     spec: ArtifactMinigameSpec,
@@ -236,7 +269,6 @@ fun ArtifactMinigameStage(
     val speed = speedMultiplier.coerceIn(0.6f, 3.0f)
     val context = LocalContext.current
 
-    // Синхронизируем выбранную мини-игру в хранилище последних 5 игр при старте стенда
     LaunchedEffect(spec.id) {
         runCatching {
             val storage = GamePrefsStorage(context)
@@ -971,9 +1003,6 @@ private fun SonicDissolveCanvas(
     }
 }
 
-/**
- * 15 уникальных стелс-мини-игр на свалках с таймером и патрулём сторожа
- */
 @Composable
 fun ScavengeStealthMinigameDialog(
     node: ScavengeNodeSpec,
