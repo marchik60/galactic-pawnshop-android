@@ -252,12 +252,12 @@ fun HoloShowcaseCapsule(
 
     Box(
         modifier = Modifier
-            .width(114.dp)
-            .height(104.dp)
+            .width(106.dp)
+            .height(94.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF13264D).copy(alpha = 0.92f), Color(0xFF081124).copy(alpha = 0.96f))
+                    listOf(Color(0xFF13264D).copy(alpha = 0.80f), Color(0xFF081124).copy(alpha = 0.88f))
                 )
             )
             .shimmerBorderCard(
@@ -265,7 +265,7 @@ fun HoloShowcaseCapsule(
                 cornerRadius = 14.dp,
                 borderWidth = 1.2.dp
             )
-            .padding(6.dp)
+            .padding(5.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
@@ -312,10 +312,10 @@ fun HoloShowcaseCapsule(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 6.dp)
+                .padding(top = 4.dp)
                 .graphicsLayer { translationY = floatY }
         ) {
-            ArtifactThumbnail(drawableName = listing.item.artifact.drawableName, size = 46)
+            ArtifactThumbnail(drawableName = listing.item.artifact.drawableName, size = 40)
         }
 
         Column(
@@ -325,7 +325,7 @@ fun HoloShowcaseCapsule(
             Text(
                 text = listing.customTitle.ifBlank { listing.item.artifact.name },
                 color = Color.White,
-                fontSize = 9.sp,
+                fontSize = 8.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -334,12 +334,12 @@ fun HoloShowcaseCapsule(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .background(Color(0xFFFFD54F).copy(alpha = 0.22f))
-                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                    .padding(horizontal = 5.dp, vertical = 1.dp)
             ) {
                 Text(
-                    text = "🪙 ${listing.askPrice} Cr",
+                    text = "🪙 ${listing.askPrice}",
                     color = Color(0xFFFFD54F),
-                    fontSize = 9.sp,
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.Black
                 )
             }
@@ -347,6 +347,12 @@ fun HoloShowcaseCapsule(
     }
 }
 
+/**
+ * Тематические визуальные эффекты каждого сектора:
+ * - SEA: подводные лучи света (каустики) + пузырьки воздуха
+ * - WINTER: полярное северное сияние + метель из снежинок
+ * - SPACE: голографическое орбитальное кольцо + звёздный дрейф
+ */
 @Composable
 fun AmbientLocationOverlay(
     locationId: LocationId,
@@ -360,20 +366,20 @@ fun AmbientLocationOverlay(
         label = "ambient_phase"
     )
     val glowPulse by inf.animateFloat(
-        initialValue = 0.14f,
-        targetValue = 0.34f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0.16f,
+        targetValue = 0.42f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow_pulse"
     )
 
     val particles = remember(locationId) {
-        List(36) {
+        List(42) {
             ParticleSeed(
                 x = Random.nextFloat(),
                 y = Random.nextFloat(),
-                speed = 0.4f + Random.nextFloat() * 0.9f,
-                radius = 1.5f + Random.nextFloat() * 3.8f,
-                drift = (Random.nextFloat() - 0.5f) * 0.08f
+                speed = 0.35f + Random.nextFloat() * 0.95f,
+                radius = 1.6f + Random.nextFloat() * 4.2f,
+                drift = (Random.nextFloat() - 0.5f) * 0.10f
             )
         }
     }
@@ -384,79 +390,194 @@ fun AmbientLocationOverlay(
 
         when (locationId) {
             LocationId.SEA -> {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF00E5FF).copy(alpha = glowPulse * 0.65f),
-                            Color.Transparent,
-                            Color(0xFF004D40).copy(alpha = 0.25f)
+                for (ray in 0..4) {
+                    val baseX = w * (0.12f + ray * 0.2f) + sin((phase * 2 * PI + ray).toDouble()).toFloat() * 28f
+                    val rayPath = Path().apply {
+                        moveTo(baseX - 24f, 0f)
+                        lineTo(baseX + 34f, 0f)
+                        lineTo(baseX + 115f, h * 0.72f)
+                        lineTo(baseX - 65f, h * 0.72f)
+                        close()
+                    }
+                    drawPath(
+                        path = rayPath,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF18FFFF).copy(alpha = glowPulse * 0.42f),
+                                Color(0xFF00B0FF).copy(alpha = 0.08f),
+                                Color.Transparent
+                            )
                         )
                     )
-                )
+                }
                 particles.forEachIndexed { idx, p ->
                     val rawY = 1f - (((p.y + phase * p.speed) % 1f))
-                    val swayX = sin((phase * 2f * PI + idx).toDouble()).toFloat() * 14f
+                    val swayX = sin((phase * 2f * PI + idx).toDouble()).toFloat() * 16f
                     val cx = (p.x * w + swayX).coerceIn(0f, w)
                     val cy = rawY * h
                     drawCircle(
-                        color = Color(0xFF80DEEA).copy(alpha = 0.42f),
-                        radius = p.radius * 1.25f,
+                        color = Color(0xFF84FFFF).copy(alpha = 0.52f),
+                        radius = p.radius * 1.3f,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 1.4f)
+                        style = Stroke(width = 1.5f)
                     )
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.55f),
-                        radius = p.radius * 0.35f,
+                        color = Color.White.copy(alpha = 0.7f),
+                        radius = p.radius * 0.38f,
                         center = Offset(cx - p.radius * 0.3f, cy - p.radius * 0.3f)
                     )
                 }
             }
 
             LocationId.WINTER -> {
-                drawRect(
+                val auroraPath = Path().apply {
+                    moveTo(0f, h * 0.14f)
+                    for (step in 0..10) {
+                        val sx = (step / 10f) * w
+                        val sy = h * 0.15f + sin((phase * 2 * PI + step * 0.7).toDouble()).toFloat() * 34f
+                        lineTo(sx, sy)
+                    }
+                    lineTo(w, 0f)
+                    lineTo(0f, 0f)
+                    close()
+                }
+                drawPath(
+                    path = auroraPath,
                     brush = Brush.verticalGradient(
                         listOf(
-                            Color(0xFF80D8FF).copy(alpha = glowPulse * 0.75f),
+                            Color(0xFF69F0AE).copy(alpha = glowPulse * 0.55f),
+                            Color(0xFF40C4FF).copy(alpha = glowPulse * 0.45f),
                             Color.Transparent
                         )
                     )
                 )
                 particles.forEachIndexed { idx, p ->
                     val curY = ((p.y + phase * p.speed) % 1f) * h
-                    val wind = sin((phase * 2f * PI + idx * 0.7).toDouble()).toFloat() * 18f
+                    val wind = sin((phase * 2f * PI + idx * 0.7).toDouble()).toFloat() * 22f
                     val curX = (((p.x + p.drift * phase) % 1f + 1f) % 1f) * w + wind
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.72f),
-                        radius = p.radius * 1.1f,
+                        color = Color.White.copy(alpha = 0.85f),
+                        radius = p.radius * 1.15f,
                         center = Offset(curX, curY)
                     )
                 }
             }
 
             else -> {
+                val orbitCenter = Offset(w * 0.5f, h * 0.32f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF00E5FF).copy(alpha = glowPulse * 0.55f),
+                            Color(0xFF00E5FF).copy(alpha = glowPulse * 0.48f),
+                            Color(0xFFD500F9).copy(alpha = glowPulse * 0.22f),
                             Color.Transparent
                         ),
-                        center = Offset(w * 0.82f, h * 0.24f),
-                        radius = w * 0.55f
+                        center = orbitCenter,
+                        radius = w * 0.62f
                     ),
-                    radius = w * 0.55f,
-                    center = Offset(w * 0.82f, h * 0.24f)
+                    radius = w * 0.62f,
+                    center = orbitCenter
                 )
+                rotate(phase * 360f, pivot = orbitCenter) {
+                    drawCircle(
+                        color = Color(0xFF00E5FF).copy(alpha = 0.16f),
+                        radius = w * 0.36f,
+                        center = orbitCenter,
+                        style = Stroke(
+                            width = 2f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(24f, 18f), 0f)
+                        )
+                    )
+                }
                 particles.forEachIndexed { idx, p ->
                     val curX = (((p.x - phase * p.speed * 0.35f) % 1f) + 1f) % 1f * w
                     val curY = (((p.y - phase * p.speed * 0.18f) % 1f) + 1f) % 1f * h
-                    val col = if (idx % 4 == 0) Color(0xFFFFD54F) else Color(0xFF80D8FF)
+                    val col = when (idx % 3) {
+                        0 -> Color(0xFFFFD54F)
+                        1 -> Color(0xFF00E5FF)
+                        else -> Color(0xFFE040FB)
+                    }
                     drawCircle(
-                        color = col.copy(alpha = 0.55f),
-                        radius = p.radius * 0.85f,
+                        color = col.copy(alpha = 0.65f),
+                        radius = p.radius * 0.9f,
                         center = Offset(curX, curY)
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Яркий, заметный неоновый таймер заказа с тревожной пульсацией
+ */
+@Composable
+fun NeonCountdownBadge(
+    remainingSec: Int,
+    label: String = "ТАЙМЕР",
+    modifier: Modifier = Modifier
+) {
+    val isUrgent = remainingSec <= 90
+    val mins = (remainingSec.coerceAtLeast(0)) / 60
+    val secs = (remainingSec.coerceAtLeast(0)) % 60
+
+    val inf = rememberInfiniteTransition(label = "timer_pulse")
+    val pulseScale by inf.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isUrgent) 1.07f else 1.02f,
+        animationSpec = infiniteRepeatable(
+            tween(if (isUrgent) 380 else 900, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse
+        ),
+        label = "t_scale"
+    )
+    val borderGlow by inf.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+        label = "t_glow"
+    )
+
+    val mainColor = when {
+        remainingSec <= 60 -> Color(0xFFFF1744)
+        remainingSec <= 180 -> Color(0xFFFF9100)
+        else -> Color(0xFF00E5FF)
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
+            }
+            .shadow(10.dp, RoundedCornerShape(12.dp), ambientColor = mainColor, spotColor = mainColor)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF090F1E), mainColor.copy(alpha = 0.28f))
+                )
+            )
+            .border(1.8.dp, mainColor.copy(alpha = borderGlow), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(text = if (isUrgent) "🚨" else "⏱️", fontSize = 14.sp)
+        Column {
+            Text(
+                text = label,
+                color = mainColor,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.7.sp
+            )
+            Text(
+                text = "%02d:%02d".format(mins, secs),
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp
+            )
         }
     }
 }
