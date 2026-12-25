@@ -241,7 +241,7 @@ fun ShopHallTab(
     maxListings: Int,
     onVisitorDeal: (HallVisitor, Int) -> Unit,
     onVisitorLeave: (HallVisitor, Boolean) -> Unit,
-    onRemoveListing: (MarketListing) -> Unit,
+    onRemoveListing: (ShopListing) -> Unit,
     onSelectForWorkshop: (RepairItemInstance) -> Unit,
     onOpenListDialog: (RepairItemInstance) -> Unit,
     onQuickScrap: (RepairItemInstance) -> Unit,
@@ -336,7 +336,7 @@ fun ShopHallTab(
                         )
                     } else {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.listings, key = { it.item.uid }) { listing ->
+                            items(state.listings, key = { it.uid }) { listing ->
                                 HoloShowcaseCapsule(
                                     listing = listing,
                                     onRemove = { onRemoveListing(listing) }
@@ -375,7 +375,7 @@ fun ShopHallTab(
                 }
             }
         } else {
-            items(state.visitors, key = { it.id }) { visitor ->
+            items(state.visitors, key = { it.uid }) { visitor ->
                 VisitorCard(
                     visitor = visitor,
                     isVip = state.isVip,
@@ -433,27 +433,32 @@ fun ShopHallTab(
 private fun VisitorCard(
     visitor: HallVisitor,
     isVip: Boolean,
-    listings: List<MarketListing>,
+    listings: List<ShopListing>,
     onDeal: (Int) -> Unit,
     onReject: (Boolean) -> Unit
 ) {
-    val charRes = rememberDrawableRes(visitor.drawableName)
-    val wantedListing = if (!visitor.isSeller) {
-        listings.firstOrNull { it.item.uid == visitor.wantedListingUid }
+    val isSeller = visitor.type == VisitorType.REPAIR_ORDER
+    val charRes = rememberDrawableRes(visitor.client.drawableName)
+    val wantedListing = if (!isSeller) {
+        listings.firstOrNull { it.uid == visitor.targetListingUid }
     } else null
 
-    val initialPrice = visitor.offerPrice
-    val minPrice = if (visitor.isSeller) (initialPrice * 0.65f).toInt().coerceAtLeast(15)
+    val initialPrice = if (isSeller) {
+        ((visitor.minBudget + visitor.maxBudget) / 2).coerceAtLeast(20)
+    } else {
+        visitor.buyerOfferPrice.coerceAtLeast(20)
+    }
+    val minPrice = if (isSeller) (visitor.minBudget * 0.85f).toInt().coerceAtLeast(15)
     else (initialPrice * 0.85f).toInt().coerceAtLeast(15)
-    val maxPrice = if (visitor.isSeller) (initialPrice * 1.15f).toInt().coerceAtLeast(minPrice + 10)
+    val maxPrice = if (isSeller) (visitor.maxBudget * 1.15f).toInt().coerceAtLeast(minPrice + 10)
     else (initialPrice * 1.48f).toInt().coerceAtLeast(minPrice + 10)
 
-    var proposedPrice by remember(visitor.id) { mutableIntStateOf(initialPrice) }
-    var haggleTries by remember(visitor.id) { mutableIntStateOf(0) }
-    var feedbackMsg by remember(visitor.id) { mutableStateOf<String?>(null) }
+    var proposedPrice by remember(visitor.uid) { mutableIntStateOf(initialPrice) }
+    var haggleTries by remember(visitor.uid) { mutableIntStateOf(0) }
+    var feedbackMsg by remember(visitor.uid) { mutableStateOf<String?>(null) }
 
-    val dealSuccessRate = remember(proposedPrice, visitor.id, isVip) {
-        if (visitor.isSeller) {
+    val dealSuccessRate = remember(proposedPrice, visitor.uid, isVip) {
+        if (isSeller) {
             val ratio = proposedPrice.toFloat() / initialPrice.coerceAtLeast(1)
             when {
                 ratio >= 0.96f -> 100
@@ -463,7 +468,7 @@ private fun VisitorCard(
             }
         } else {
             val ratio = proposedPrice.toFloat() / initialPrice.coerceAtLeast(1)
-            val maxTol = EconomyBalance.getBuyerAskTolerance(visitor.mood, isVip)
+            val maxTol = EconomyBalance.getBuyerAskTolerance(visitor.client.trait, isVip)
             when {
                 ratio <= 1.03f -> 100
                 ratio <= maxTol * 0.92f -> 78
@@ -473,7 +478,7 @@ private fun VisitorCard(
         }
     }
 
-    val accentColor = if (visitor.isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE)
+    val accentColor = if (isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0D162E).copy(alpha = 0.92f)),
@@ -510,36 +515,36 @@ private fun VisitorCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(visitor.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(visitor.client.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(visitor.mood.badge, color = Color(0xFFB0BEC5), fontSize = 10.sp)
+                        Text("• ${visitor.client.trait}", color = Color(0xFFB0BEC5), fontSize = 10.sp)
                     }
                     Text(
-                        text = if (visitor.isSeller) "Предлагает продать вам:" else "Хочет купить с витрины:",
+                        text = if (isSeller) "Предлагает продать вам:" else "Хочет купить с витрины:",
                         color = accentColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    val itemTitle = if (visitor.isSeller) {
-                        "${visitor.offerItem?.artifact?.name} (${visitor.offerItem?.conditionPercent}%)"
+                    val itemTitle = if (isSeller) {
+                        "${visitor.repairItem?.artifact?.name} (${visitor.repairItem?.conditionPercent}%)"
                     } else {
-                        wantedListing?.item?.artifact?.name ?: "Товар снят с витрины"
+                        wantedListing?.customTitle ?: visitor.targetItemName ?: "Товар снят с витрины"
                     }
                     Text(itemTitle, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("⏳ ${visitor.patienceSeconds}с", color = Color(0xFFFFAB40), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    val targetArt = visitor.offerItem?.artifact ?: wantedListing?.item?.artifact
+                    val targetArt = visitor.repairItem?.artifact ?: wantedListing?.item?.artifact
                     if (targetArt != null) {
-                        ArtifactThumbnail(drawableName = targetArt.drawableName, size = 38)
+                        ArtifactThumbnail(drawableName = targetArt.drawableName, size = 42)
                     }
                 }
             }
 
-            if (visitor.isSeller && visitor.offerItem != null) {
-                val estClean = visitor.offerItem.artifact.baseValue
-                val dmgText = visitor.offerItem.remainingDamages.joinToString(", ") { it.categoryTitle }
+            if (isSeller && visitor.repairItem != null) {
+                val estClean = visitor.repairItem.artifact.baseValue
+                val dmgList = listOfNotNull(visitor.repairItem.activeDamage, visitor.repairItem.secondaryPending)
+                val dmgText = dmgList.joinToString(", ") { it.categoryTitle }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -558,7 +563,7 @@ private fun VisitorCard(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (visitor.isSeller) "Вы платите: $proposedPrice Cr" else "Вы просите: $proposedPrice Cr",
+                    text = if (isSeller) "Вы платите: $proposedPrice Cr" else "Вы просите: $proposedPrice Cr",
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -590,12 +595,12 @@ private fun VisitorCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Tactile3DButton(
-                    text = if (visitor.isSeller) "КУПИТЬ ($proposedPrice)" else "ПРОДАТЬ ($proposedPrice)",
-                    topColor = if (visitor.isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE),
-                    bottomColor = if (visitor.isSeller) Color(0xFF00838F) else Color(0xFF00A152),
-                    rimColor = if (visitor.isSeller) Color(0xFF004D40) else Color(0xFF004D26),
+                    text = if (isSeller) "КУПИТЬ ($proposedPrice)" else "ПРОДАТЬ ($proposedPrice)",
+                    topColor = if (isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE),
+                    bottomColor = if (isSeller) Color(0xFF00838F) else Color(0xFF00A152),
+                    rimColor = if (isSeller) Color(0xFF004D40) else Color(0xFF004D26),
                     textColor = Color(0xFF04101C),
-                    enabled = visitor.isSeller || wantedListing != null,
+                    enabled = isSeller || wantedListing != null,
                     height = 36.dp,
                     fontSize = 11.sp,
                     modifier = Modifier.weight(1.3f),
@@ -608,7 +613,7 @@ private fun VisitorCard(
                             if (haggleTries >= 2) {
                                 onReject(true)
                             } else {
-                                feedbackMsg = if (visitor.isSeller) "Слишком дёшево! Поднимите цену." else "Дороговато! Сделайте скидку."
+                                feedbackMsg = if (isSeller) "Слишком дёшево! Поднимите цену." else "Дороговато! Сделайте скидку."
                             }
                         }
                     }
@@ -662,7 +667,7 @@ private fun InventoryItemCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.artifact.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 val statusText = if (item.isCompleted) {
-                    if (item.isHackRepaired) "Готов (кустарный ремонт)" else "Идеально отреставрирован!"
+                    if (item.usedHackJob) "Готов (кустарный ремонт)" else "Идеально отреставрирован!"
                 } else {
                     "Этап: ${item.activeDamage.getLocalizedDamageTitle(locationId)} (${item.conditionPercent}%)"
                 }
@@ -771,7 +776,7 @@ fun ListPriceDialog(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(item.artifact.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text("Рекомендуемая цена: $recommended Cr", color = Color(0xFF80D8FF), fontSize = 12.sp)
-                if (item.isHackRepaired) {
+                if (item.usedHackJob) {
                     Text("⚠️ Кустарный ремонт снижает цену и может привлечь полицию!", color = Color(0xFFFF8A80), fontSize = 11.sp)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -808,21 +813,26 @@ fun IncomingVisitorPopupDialog(
     onReject: (Boolean) -> Unit,
     onMinimize: () -> Unit
 ) {
-    val charRes = rememberDrawableRes(visitor.drawableName)
-    val accentColor = if (visitor.isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE)
+    val isSeller = visitor.type == VisitorType.REPAIR_ORDER
+    val charRes = rememberDrawableRes(visitor.client.drawableName)
+    val accentColor = if (isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE)
 
-    val initialPrice = visitor.offerPrice
-    val minPrice = if (visitor.isSeller) (initialPrice * 0.65f).toInt().coerceAtLeast(15)
+    val initialPrice = if (isSeller) {
+        ((visitor.minBudget + visitor.maxBudget) / 2).coerceAtLeast(20)
+    } else {
+        visitor.buyerOfferPrice.coerceAtLeast(20)
+    }
+    val minPrice = if (isSeller) (visitor.minBudget * 0.85f).toInt().coerceAtLeast(15)
     else (initialPrice * 0.85f).toInt().coerceAtLeast(15)
-    val maxPrice = if (visitor.isSeller) (initialPrice * 1.15f).toInt().coerceAtLeast(minPrice + 10)
+    val maxPrice = if (isSeller) (visitor.maxBudget * 1.15f).toInt().coerceAtLeast(minPrice + 10)
     else (initialPrice * 1.48f).toInt().coerceAtLeast(minPrice + 10)
 
-    var proposedPrice by remember(visitor.id) { mutableIntStateOf(initialPrice) }
-    var haggleTries by remember(visitor.id) { mutableIntStateOf(0) }
-    var feedbackMsg by remember(visitor.id) { mutableStateOf<String?>(null) }
+    var proposedPrice by remember(visitor.uid) { mutableIntStateOf(initialPrice) }
+    var haggleTries by remember(visitor.uid) { mutableIntStateOf(0) }
+    var feedbackMsg by remember(visitor.uid) { mutableStateOf<String?>(null) }
 
-    val dealSuccessRate = remember(proposedPrice, visitor.id, isVip) {
-        if (visitor.isSeller) {
+    val dealSuccessRate = remember(proposedPrice, visitor.uid, isVip) {
+        if (isSeller) {
             val ratio = proposedPrice.toFloat() / initialPrice.coerceAtLeast(1)
             when {
                 ratio >= 0.96f -> 100
@@ -832,7 +842,7 @@ fun IncomingVisitorPopupDialog(
             }
         } else {
             val ratio = proposedPrice.toFloat() / initialPrice.coerceAtLeast(1)
-            val maxTol = EconomyBalance.getBuyerAskTolerance(visitor.mood, isVip)
+            val maxTol = EconomyBalance.getBuyerAskTolerance(visitor.client.trait, isVip)
             when {
                 ratio <= 1.03f -> 100
                 ratio <= maxTol * 0.92f -> 78
@@ -873,15 +883,13 @@ fun IncomingVisitorPopupDialog(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = if (visitor.isSeller) "🛸 ПОСТАВЩИК РЕЛИКВИЙ" else "💰 ПОКУПАТЕЛЬ У ВИТРИНЫ",
+                            text = if (isSeller) "🛸 ПОСТАВЩИК РЕЛИКВИЙ" else "💰 ПОКУПАТЕЛЬ У ВИТРИНЫ",
                             color = accentColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))
-                    Text("⏳ ${visitor.patienceSeconds}с", color = Color(0xFFFFAB40), fontWeight = FontWeight.Black, fontSize = 12.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -922,12 +930,12 @@ fun IncomingVisitorPopupDialog(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(visitor.name, color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                Text("Характер: ${visitor.mood.badge}", color = Color(0xFFB0BEC5), fontSize = 11.sp)
+                Text(visitor.client.name, color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                Text("${visitor.client.title} • ${visitor.client.trait}", color = Color(0xFFB0BEC5), fontSize = 11.sp)
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                visitor.offerItem?.let { item ->
+                visitor.repairItem?.let { item ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -946,11 +954,25 @@ fun IncomingVisitorPopupDialog(
                     }
                 }
 
+                if (!isSeller && visitor.targetItemName != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF101D3B))
+                            .border(1.dp, Color(0xFF69F0AE).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .padding(10.dp)
+                    ) {
+                        Text("Хочет купить: ${visitor.targetItemName}", color = Color(0xFF69F0AE), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = if (visitor.isSeller) "Ваша цена: $proposedPrice Cr" else "Просим: $proposedPrice Cr",
+                        text = if (isSeller) "Ваша цена: $proposedPrice Cr" else "Просим: $proposedPrice Cr",
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 13.sp
@@ -989,10 +1011,10 @@ fun IncomingVisitorPopupDialog(
                         onClick = { onReject(false) }
                     )
                     Tactile3DButton(
-                        text = if (visitor.isSeller) "КУПИТЬ ($proposedPrice)" else "ПРОДАТЬ ($proposedPrice)",
-                        topColor = if (visitor.isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE),
-                        bottomColor = if (visitor.isSeller) Color(0xFF00838F) else Color(0xFF00A152),
-                        rimColor = if (visitor.isSeller) Color(0xFF004D40) else Color(0xFF004D26),
+                        text = if (isSeller) "КУПИТЬ ($proposedPrice)" else "ПРОДАТЬ ($proposedPrice)",
+                        topColor = if (isSeller) Color(0xFF00E5FF) else Color(0xFF69F0AE),
+                        bottomColor = if (isSeller) Color(0xFF00838F) else Color(0xFF00A152),
+                        rimColor = if (isSeller) Color(0xFF004D40) else Color(0xFF004D26),
                         textColor = Color(0xFF04101C),
                         height = 42.dp,
                         fontSize = 12.sp,
@@ -1006,7 +1028,7 @@ fun IncomingVisitorPopupDialog(
                                 if (haggleTries >= 2) {
                                     onReject(true)
                                 } else {
-                                    feedbackMsg = if (visitor.isSeller) "Маловато! Поднимите цену." else "Слишком дорого! Скиньте чуть-чуть."
+                                    feedbackMsg = if (isSeller) "Маловато! Поднимите цену." else "Слишком дорого! Скиньте чуть-чуть."
                                 }
                             }
                         }
