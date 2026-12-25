@@ -10,7 +10,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +28,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -955,4 +953,30 @@ fun ConfirmResetDialog(
             TextButton(onClick = onDismiss) { Text("Отмена", color = Color.White) }
         }
     )
+}
+
+/**
+ * Миниатюра артефакта для голографических капсул витрины
+ */
+@Composable
+fun ArtifactThumbnail(
+    drawableName: String,
+    modifier: Modifier = Modifier,
+    size: Int = 46
+) {
+    val resId = rememberDrawableRes(drawableName)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(size.dp)
+    ) {
+        if (resId != 0) {
+            Image(
+                painter = painterResource(resId),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text("📦", fontSize = (size * 0.55f).sp)
+        }
+    }
 }
