@@ -4,17 +4,29 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 
 enum class MainTab {
     SHOP, WORKSHOP, TOOLS
@@ -160,11 +172,17 @@ fun rememberDrawableRes(name: String): Int {
 }
 
 fun getLocationCardDrawable(locationId: LocationId): String = when (locationId) {
-    LocationId.SPACE -> "bg_pawnshop_01"
-    LocationId.SEA -> "bg_sea_01"
-    LocationId.WINTER -> "bg_winter_01"
-    LocationId.MAGIC -> "bg_pawnshop_02"
-    LocationId.TIME -> "bg_pawnshop_03"
+    LocationId.SPACE -> "loc_card_space"
+    LocationId.SEA -> "loc_card_sea"
+    LocationId.WINTER -> "loc_card_winter"
+    LocationId.MAGIC -> "loc_card_magic"
+    LocationId.TIME -> "loc_card_magic"
+}
+
+fun getTransitionBgDrawable(locationId: LocationId): String = when (locationId) {
+    LocationId.SEA -> "transition_bg_sea"
+    LocationId.WINTER -> "transition_bg_winter"
+    else -> "transition_bg_space"
 }
 
 @Composable
@@ -211,14 +229,250 @@ fun AnimatedSectorBackground(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF040914).copy(alpha = 0.48f),
-                            Color(0xFF040914).copy(alpha = 0.35f),
-                            Color(0xFF040914).copy(alpha = 0.72f)
+                            Color(0xFF040914).copy(alpha = 0.44f),
+                            Color(0xFF040914).copy(alpha = 0.30f),
+                            Color(0xFF040914).copy(alpha = 0.70f)
                         )
                     )
                 )
         )
 
         AmbientLocationOverlay(locationId = locationId, isAnimatedBg = isAnimatedBg)
+    }
+}
+
+/**
+ * Кинематографическая заставка перелёта ракеты между секторами
+ * Использует transition_bg_space / transition_bg_sea / transition_bg_winter, transition_rocket и transition_winter_front
+ */
+@Composable
+fun SectorTransitionOverlay(
+    targetLocation: LocationSpec,
+    onFinished: () -> Unit
+) {
+    val bgRes = rememberDrawableRes(getTransitionBgDrawable(targetLocation.id))
+    val rocketRes = rememberDrawableRes("transition_rocket")
+    val winterFrontRes = rememberDrawableRes("transition_winter_front")
+
+    val progress = remember { Animatable(0f) }
+    val inf = rememberInfiniteTransition(label = "rocket_flight")
+    val engineFlicker by inf.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(tween(95, easing = LinearEasing), RepeatMode.Reverse),
+        label = "flame"
+    )
+    val wobble by inf.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "wobble"
+    )
+
+    val streamParticles = remember {
+        List(28) {
+            Triple(Random.nextFloat(), Random.nextFloat(), 2f + Random.nextFloat() * 4.5f)
+        }
+    }
+
+    LaunchedEffect(targetLocation.id) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 2350, easing = FastOutSlowInEasing)
+        )
+        delay(120L)
+        onFinished()
+    }
+
+    val p = progress.value
+    val palette = getSectorPalette(targetLocation.id)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF030712))
+    ) {
+        // 1. Фон перелёта с параллакс-зумом и плавным сдвигом
+        if (bgRes != 0) {
+            Image(
+                painter = painterResource(id = bgRes),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scale = 1.14f - p * 0.08f
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = (0.5f - p) * 65f
+                    }
+            )
+        }
+
+        // Лёгкая кинематографическая виньетка
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF020610).copy(alpha = 0.55f),
+                            Color.Transparent,
+                            Color(0xFF020610).copy(alpha = 0.78f)
+                        )
+                    )
+                )
+        )
+
+        // 2. Потоковые частицы (звёзды / пузырьки воды / метель) + реактивный след
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            val rocketX = w * (0.16f + p * 0.68f)
+            val arcY = sin(p * PI.toFloat()) * (h * 0.14f)
+            val rocketY = h * (0.64f - p * 0.24f) - arcY + wobble * 7f
+
+            // Реактивный след за соплом
+            for (i in 1..14) {
+                val t = i / 14f
+                val trailX = rocketX - t * 190f
+                val trailY = rocketY + t * 58f + sin((p * 24f + i).toDouble()).toFloat() * 5f
+                val rad = (1f - t) * 18f * engineFlicker
+                val col = when {
+                    i < 4 -> Color.White
+                    i < 9 -> Color(0xFFFFD54F)
+                    else -> palette.primary
+                }
+                drawCircle(
+                    color = col.copy(alpha = (1f - t) * 0.72f),
+                    radius = rad,
+                    center = Offset(trailX, trailY)
+                )
+            }
+
+            // Встречный поток атмосферы/космоса/воды
+            streamParticles.forEachIndexed { idx, (sx, sy, rad) ->
+                val px = (((sx - p * (1.4f + (idx % 3) * 0.35f)) % 1f + 1f) % 1f) * w
+                val py = sy * h
+                when (targetLocation.id) {
+                    LocationId.SEA -> {
+                        drawCircle(
+                            color = Color(0xFF80DEEA).copy(alpha = 0.55f),
+                            radius = rad * 1.4f,
+                            center = Offset(px, py)
+                        )
+                    }
+                    LocationId.WINTER -> {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.8f),
+                            radius = rad * 1.2f,
+                            center = Offset(px, py)
+                        )
+                    }
+                    else -> {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.65f),
+                            start = Offset(px, py),
+                            end = Offset(px + 28f, py - 6f),
+                            strokeWidth = rad * 0.7f
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Ракета (transition_rocket)
+        if (rocketRes != 0) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val rocketX = maxWidth * (0.12f + p * 0.62f)
+                val arcOffset = (sin(p * PI.toFloat()) * 78f).dp
+                val rocketY = maxHeight * (0.54f - p * 0.22f) - arcOffset
+
+                Image(
+                    painter = painterResource(id = rocketRes),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .offset(x = rocketX, y = rocketY)
+                        .size(136.dp)
+                        .graphicsLayer {
+                            rotationZ = -18f + wobble * 3.5f + cos(p * PI.toFloat()) * -8f
+                            translationY = wobble * 6f
+                        }
+                )
+            }
+        }
+
+        // 4. Передний план сугробов при перелёте в Полярную Резиденцию
+        if (targetLocation.id == LocationId.WINTER && winterFrontRes != 0) {
+            Image(
+                painter = painterResource(id = winterFrontRes),
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        translationY = (1f - p) * 90f
+                        translationX = -p * 30f
+                    }
+            )
+        }
+
+        // 5. Плашка курса перелёта внизу экрана
+        GlassBevelPanel(
+            accentColor = palette.primary,
+            glassTop = palette.glassTop,
+            glassBottom = palette.glassBottom,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .systemBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 22.dp)
+                .fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "ГИПЕРПРЫЖОК • КУРС ЗАДАН",
+                        color = palette.primary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = targetLocation.name,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        text = targetLocation.subtitle,
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp
+                    )
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .padding(start = 10.dp)
+                        .background(palette.primary.copy(alpha = 0.2f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "${(p * 100).toInt()}%",
+                        color = palette.primary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
     }
 }
