@@ -22,7 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -176,7 +175,6 @@ fun GalacticPawnshopApp() {
             .ifEmpty { GameCatalog.spaceClients }
         val client = locClients.random()
 
-        // Если на витрине есть товары, с вероятностью 42% приходит покупатель на витрину
         if (listings.isNotEmpty() && Random.nextFloat() < 0.42f) {
             val target = listings.random()
             val tol = EconomyBalance.getBuyerAskTolerance(client.trait, isVip)
@@ -191,7 +189,6 @@ fun GalacticPawnshopApp() {
                     buyerOfferPrice = offer
                 )
             )
-            // Без всплывающих окон — только тихая плашка
             notifyBanner("🛍️ В зал зашёл покупатель: ${client.name}", Color(0xFF69F0AE))
         } else {
             val locArts = GameCatalog.allArtifacts.filter { it.locationId == currentLocationId && !it.junkyardOnly }
@@ -221,12 +218,10 @@ fun GalacticPawnshopApp() {
                     maxBudget = (est * 0.90f).roundToInt().coerceAtLeast(90)
                 )
             )
-            // Без всплывающих окон — только тихая плашка
             notifyBanner("🧳 Новый клиент в зале: ${client.name} (${art.name})", Color(0xFF00E5FF))
         }
     }
 
-    // Проверка офлайн-дохода и начальное заполнение зала
     LaunchedEffect(Unit) {
         val lastExit = prefs.lastExitTimestamp
         if (lastExit > 0L) {
@@ -239,7 +234,6 @@ fun GalacticPawnshopApp() {
         repeat(2) { spawnVisitorIfNeeded() }
     }
 
-    // Автоскрытие плавающей плашки через 3.2 секунды
     LaunchedEffect(toastBanner?.id) {
         if (toastBanner != null) {
             delay(3200L)
@@ -247,10 +241,6 @@ fun GalacticPawnshopApp() {
         }
     }
 
-    // Ежесекундный игровой цикл:
-    // 1) 10-минутный таймер на принятые заказы клиентов в мастерской
-    // 2) Появление новых посетителей в зале
-    // 3) Пассивная продажа с витрины
     LaunchedEffect(showSplash, currentLocationId, deadlineExpiredItem, policeReason) {
         if (showSplash) return@LaunchedEffect
         var tick = 0
@@ -259,7 +249,6 @@ fun GalacticPawnshopApp() {
             tick += 1
             stats = stats.copy(secondsPlayed = stats.secondsPlayed + 1L)
 
-            // Обратный отсчёт 10-минутных заказов в мастерской (если не открыто окно конфликта)
             if (deadlineExpiredItem == null && policeReason == null) {
                 for (i in warehouse.indices) {
                     val item = warehouse[i]
@@ -279,18 +268,15 @@ fun GalacticPawnshopApp() {
                 }
             }
 
-            // Приход новых клиентов раз в 14 секунд (без всплывающих диалогов)
             if (tick % 14 == 0) {
                 spawnVisitorIfNeeded()
             }
 
-            // Восстановление 1 ед. энергии каждые 45 секунд
             if (tick % 45 == 0 && energy < maxEnergy) {
                 energy += 1
                 persistAll()
             }
 
-            // Пассивная авто-продажа с витрины раз в 28 секунд
             if (tick % 28 == 0 && listings.isNotEmpty() && Random.nextFloat() < 0.45f) {
                 val sold = listings.removeAt(0)
                 credits += sold.askPrice
@@ -312,7 +298,6 @@ fun GalacticPawnshopApp() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Живой фон текущего сектора
         AnimatedSectorBackground(
             bgName = selectedBg,
             locationId = currentLocationId,
@@ -324,7 +309,6 @@ fun GalacticPawnshopApp() {
                 .fillMaxSize()
                 .systemBarsPadding()
         ) {
-            // ВЕРХНЯЯ ПАНЕЛЬ СТАТУСА И РЕСУРСОВ
             TopHudBar(
                 location = currentLocation,
                 credits = credits,
@@ -350,7 +334,6 @@ fun GalacticPawnshopApp() {
                 onOpenLocations = { showLocationsDialog = true }
             )
 
-            // НЕНАВЯЗЧИВАЯ ПЛАВАЮЩАЯ ПЛАШКА СОБЫТИЙ
             AnimatedVisibility(
                 visible = toastBanner != null,
                 enter = fadeIn() + expandVertically(),
@@ -378,7 +361,6 @@ fun GalacticPawnshopApp() {
                 }
             }
 
-            // ОСНОВНОЙ КОНТЕНТ ВКЛАДКИ
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when (activeTab) {
                     MainTab.SHOP -> ShopHallScreen(
@@ -388,9 +370,7 @@ fun GalacticPawnshopApp() {
                         listings = listings,
                         warehouse = warehouse,
                         isVip = isVip,
-                        energy = energy,
-                        credits = credits,
-                        onAcceptRepairOrder = { vis, agreedReward ->
+                        onAcceptRepairOrder = { vis ->
                             val item = vis.repairItem ?: return@ShopHallScreen
                             val maxSlots = EconomyBalance.getMaxWarehouseSlots(isVip)
                             if (warehouse.size >= maxSlots) {
@@ -399,7 +379,7 @@ fun GalacticPawnshopApp() {
                             }
                             val acceptedItem = item.copy(
                                 source = "Заказ клиента",
-                                deadlineRemainingSec = 600 // ровно 10 минут на выполнение
+                                deadlineRemainingSec = 600
                             )
                             warehouse.add(0, acceptedItem)
                             visitors.removeAll { it.uid == vis.uid }
@@ -472,7 +452,6 @@ fun GalacticPawnshopApp() {
                             val idx = warehouse.indexOfFirst { it.uid == itemUid }
                             if (idx != -1) {
                                 val cur = warehouse[idx]
-                                // Расход прочности инструмента 1–2 уровня
                                 if (!isHack && !toolUsed.isInfinite) {
                                     val st = ownedTools[toolUsed.id]
                                     if (st != null && st.durability > 0) {
@@ -512,7 +491,6 @@ fun GalacticPawnshopApp() {
                                     )
 
                                     if (completed.source == "Заказ клиента") {
-                                        // Заказ клиента сразу сдаётся с оплатой и опытом!
                                         val payout = EconomyBalance.estimateArtifactValue(completed)
                                         warehouse.removeAt(idx)
                                         credits += payout
@@ -524,13 +502,11 @@ fun GalacticPawnshopApp() {
                                         notifyBanner("✅ Заказ «${completed.artifact.name}» сдан! +$payout 🪙", Color(0xFF69F0AE))
                                         grantExp(32)
 
-                                        // Риск жалобы на кустарный ремонт
                                         if (completed.usedHackJob && Random.nextFloat() < 0.35f) {
                                             policeReason = PoliceViolationReason.HACK_JOB_REPORT
                                             stats = stats.copy(policeVisits = stats.policeVisits + 1)
                                         }
                                     } else {
-                                        // Находка со свалки остаётся на складе готовой к витрине
                                         warehouse[idx] = completed
                                         notifyBanner("✨ «${completed.artifact.name}» отреставрирован ($nextCond%)! Выставьте на витрину.", Color(0xFFFFD54F))
                                         grantExp(26)
@@ -590,7 +566,6 @@ fun GalacticPawnshopApp() {
                 }
             }
 
-            // НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ
             BottomNavBar(
                 activeTab = activeTab,
                 palette = palette,
@@ -601,7 +576,6 @@ fun GalacticPawnshopApp() {
             )
         }
 
-        // КИНЕМАТОГРАФИЧЕСКАЯ ЗАСТАВКА ПЕРЕЛЁТА РАКЕТЫ МЕЖДУ ЛОКАЦИЯМИ
         transitionTargetLoc?.let { target ->
             SectorTransitionOverlay(
                 targetLocation = target,
@@ -618,7 +592,6 @@ fun GalacticPawnshopApp() {
         }
     }
 
-    // ДИАЛОГ ВЫЛАЗКИ НА СВАЛКУ (15 МИНИ-ИГР НА 60 СЕК + ОХРАНА)
     if (showJunkyardDialog) {
         JunkyardTimedMinigameDialog(
             location = currentLocation,
@@ -668,7 +641,6 @@ fun GalacticPawnshopApp() {
         )
     }
 
-    // ДИАЛОГ ИСТЕЧЕНИЯ 10 МИНУТ ЗАКАЗА (КЛИЕНТ ГРОЗИТ ПОЛИЦИЕЙ ИЛИ ДОГОВОР ЗА РЕКЛАМУ)
     deadlineExpiredItem?.let { expired ->
         ClientDeadlineThreatDialog(
             item = expired,
@@ -677,7 +649,7 @@ fun GalacticPawnshopApp() {
                 AdMediationStub.showRewardedAd(context, "extend_order_deadline") {
                     val idx = warehouse.indexOfFirst { it.uid == expired.uid }
                     if (idx != -1) {
-                        warehouse[idx] = warehouse[idx].copy(deadlineRemainingSec = 300) // +5 минут
+                        warehouse[idx] = warehouse[idx].copy(deadlineRemainingSec = 300)
                     }
                     deadlineExpiredItem = null
                     sound.playSuccess(soundEnabled)
@@ -695,7 +667,6 @@ fun GalacticPawnshopApp() {
         )
     }
 
-    // ПРОВЕРКА ПОЛИЦИИ
     policeReason?.let { reason ->
         PoliceInspectionDialog(
             reason = reason,
@@ -726,7 +697,6 @@ fun GalacticPawnshopApp() {
         )
     }
 
-    // БОРТОВОЙ НОУТБУК-ТЕРМИНАЛ
     if (showLaptopHub) {
         LaptopHubDialog(
             credits = credits,
@@ -779,7 +749,6 @@ fun GalacticPawnshopApp() {
         )
     }
 
-    // ВЫБОР СЕКТОРА И ФОНОВ
     if (showLocationsDialog) {
         LocationsAndBgDialog(
             currentLocationId = currentLocationId,
@@ -797,7 +766,6 @@ fun GalacticPawnshopApp() {
         )
     }
 
-    // ОФЛАЙН ДОХОД
     offlineOffer?.let { (sec, baseIncome) ->
         OfflineIncomeDialog(
             elapsedSeconds = sec,
@@ -813,7 +781,6 @@ fun GalacticPawnshopApp() {
         )
     }
 
-    // СБРОС ПРОГРЕССА
     if (showConfirmReset) {
         ConfirmResetDialog(
             onConfirm = {
@@ -895,13 +862,11 @@ private fun TopHudBar(
             )
         }
 
-        // Кредиты и кристаллы
         Column(horizontalAlignment = Alignment.End) {
             Text("$credits 🪙", color = Color(0xFFFFD54F), fontWeight = FontWeight.Black, fontSize = 12.sp)
             Text("$crystals 💎", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
 
-        // Энергия
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -914,7 +879,6 @@ private fun TopHudBar(
             Text("⚡$energy/$maxEnergy", color = Color(0xFFFFD54F), fontWeight = FontWeight.Black, fontSize = 11.sp)
         }
 
-        // Ноутбук-терминал
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -941,9 +905,7 @@ private fun ShopHallScreen(
     listings: List<ShopListing>,
     warehouse: List<RepairItemInstance>,
     isVip: Boolean,
-    energy: Int,
-    credits: Int,
-    onAcceptRepairOrder: (HallVisitor, Int) -> Unit,
+    onAcceptRepairOrder: (HallVisitor) -> Unit,
     onRejectVisitor: (HallVisitor) -> Unit,
     onSellToBuyer: (HallVisitor, Int) -> Unit,
     onListFromWarehouse: (RepairItemInstance, Int) -> Unit,
@@ -954,7 +916,6 @@ private fun ShopHallScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Кнопка вылазки на свалку
         item {
             Button(
                 onClick = onOpenJunkyard,
@@ -971,7 +932,6 @@ private fun ShopHallScreen(
             }
         }
 
-        // Посетители в зале
         item {
             Text(
                 text = "👥 ПОСЕТИТЕЛИ В ЗАЛЕ (${visitors.size}/${EconomyBalance.getMaxVisitors(isVip)})",
@@ -998,14 +958,13 @@ private fun ShopHallScreen(
                 VisitorCard(
                     visitor = vis,
                     palette = palette,
-                    onAcceptRepair = { onAcceptRepairOrder(vis, vis.maxBudget) },
+                    onAcceptRepair = { onAcceptRepairOrder(vis) },
                     onSellToBuyer = { price -> onSellToBuyer(vis, price) },
                     onReject = { onRejectVisitor(vis) }
                 )
             }
         }
 
-        // Голо-витрина
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -1049,7 +1008,6 @@ private fun ShopHallScreen(
             }
         }
 
-        // Готовые к продаже находки со склада
         val readyForShowcase = warehouse.filter { it.isCompleted }
         if (readyForShowcase.isNotEmpty()) {
             item {
@@ -1205,7 +1163,6 @@ private fun WorkshopScreen(
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        // Лента активных заказов на складе с 10-минутным таймером
         if (activeItems.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -1262,7 +1219,6 @@ private fun WorkshopScreen(
             return
         }
 
-        // Выбор лучшего доступного инструмента для текущей поломки
         val matchingTools = ownedTools.values
             .filter { it.spec.locationId == location.id && it.spec.damageType == currentItem.activeDamage }
             .sortedByDescending { it.spec.level }
@@ -1273,8 +1229,12 @@ private fun WorkshopScreen(
             GameCatalog.getHackToolFor(currentItem.activeDamage, location.id)
         }
 
-        val activeTool = bestReadyTool ?: hackTool
+        val activeToolSpec: ToolSpec = bestReadyTool?.spec ?: hackTool
         val isHackMode = bestReadyTool == null
+
+        val minigameSpec = remember(currentItem.uid, currentItem.activeDamage) {
+            MinigameRegistry.forArtifact(currentItem.artifact, currentItem.activeDamage, prefs)
+        }
 
         var stepProgress by remember(currentItem.uid, currentItem.activeDamage) { mutableFloatStateOf(0f) }
 
@@ -1316,7 +1276,6 @@ private fun WorkshopScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                // Информация о выбранном инструменте
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1328,7 +1287,7 @@ private fun WorkshopScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isHackMode) "⚠️ Кустарно: ${activeTool.name}" else "🛠️ Инструмент: ${activeTool.name} (x${activeTool.speedMultiplier})",
+                            text = if (isHackMode) "⚠️ Кустарно: ${activeToolSpec.name}" else "🛠️ Инструмент: ${activeToolSpec.name} (x${activeToolSpec.speedMultiplier})",
                             color = if (isHackMode) Color(0xFFFF8A80) else Color(0xFF69F0AE),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp
@@ -1363,17 +1322,14 @@ private fun WorkshopScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                // 72 уникальные мини-игры реставрации
-                UniqueArtifactMinigameHost(
-                    artifact = currentItem.artifact,
-                    activeDamage = currentItem.activeDamage,
-                    tool = activeTool,
-                    prefs = prefs,
+                ArtifactMinigameStage(
+                    spec = minigameSpec,
+                    speedMultiplier = activeToolSpec.speedMultiplier,
                     onProgressDelta = { delta ->
                         val next = (stepProgress + delta).coerceIn(0f, 1f)
                         stepProgress = next
                         if (next >= 1f) {
-                            onStepCompleted(currentItem.uid, activeTool, isHackMode)
+                            onStepCompleted(currentItem.uid, activeToolSpec, isHackMode)
                         }
                     }
                 )
