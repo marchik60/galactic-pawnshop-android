@@ -103,6 +103,9 @@ fun JunkyardTimedMinigameDialog(
         LocationId.SPACE -> ArenaBiome.SPACE
         LocationId.SEA -> ArenaBiome.SEA
         LocationId.WINTER -> ArenaBiome.WINTER
+        LocationId.MAGIC -> ArenaBiome.SPACE
+        LocationId.TIME -> ArenaBiome.WINTER
+        else -> ArenaBiome.JUNKYARD
     }
 
     val bgRes = rememberDrawableRes(location.junkyardBg)
@@ -193,7 +196,7 @@ fun JunkyardTimedMinigameDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🛸 ${location.junkyardTitle.uppercase()} // ${scene.sectorTag.uppercase()}",
+                                text = "🛸 ${location.junkyardTitle.uppercase()} //${scene.sectorTag.uppercase()}",
                                 color = scene.accent,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
