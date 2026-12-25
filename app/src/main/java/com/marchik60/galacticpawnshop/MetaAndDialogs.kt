@@ -6,563 +6,821 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
-import java.util.UUID
-import kotlin.random.Random
 
+/**
+ * Полноэкранная заставка при запуске игры
+ */
 @Composable
-fun ScavengeExpeditionDialog(
-    location: LocationSpec,
-    credits: Int,
-    onFoundItem: (RepairItemInstance) -> Unit,
-    onCaughtByGuard: () -> Unit,
-    onBribeGuard: () -> Boolean,
-    onClose: () -> Unit
+fun SplashIntroScreen(
+    onFinished: () -> Unit
 ) {
-    val guardRes = rememberDrawableRes(location.guardDrawable)
-    val bgRes = rememberDrawableRes(location.junkyardBg)
-    var searchCount by remember { mutableIntStateOf(0) }
-    var guardAlert by remember { mutableStateOf(false) }
-    var logMsg by remember { mutableStateOf("Осмотрите завалы сектора. С каждым поиском риск тревоги выше!") }
-    var foundPreview by remember { mutableStateOf<RepairItemInstance?>(null) }
-
-    val inf = rememberInfiniteTransition(label = "guard_pulse")
-    val pulse by inf.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "p"
+    var progress by remember { mutableFloatStateOf(0f) }
+    val pulse by rememberInfiniteTransition(label = "splashPulse").animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "scale"
     )
 
-    Dialog(onDismissRequest = onClose) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1226)),
-            border = BorderStroke(1.5.dp, if (guardAlert) Color(0xFFFF5252) else Color(0xFF00E5FF)),
-            shape = RoundedCornerShape(20.dp)
+    LaunchedEffect(Unit) {
+        val steps = 34
+        repeat(steps) {
+            delay(42L)
+            progress = ((it + 1) / steps.toFloat()).coerceIn(0f, 1f)
+        }
+        delay(160L)
+        onFinished()
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF040814), Color(0xFF0B1630), Color(0xFF050914))
+                )
+            )
+            .clickable { onFinished() }
+            .padding(24.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .clip(RoundedCornerShape(14.dp))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(116.dp)
+                    .scale(pulse)
+                    .shadow(24.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(0xFF00E5FF).copy(alpha = 0.35f), Color(0xFF0E1A36))
+                        )
+                    )
+                    .border(2.5.dp, Color(0xFF00E5FF), CircleShape)
+            ) {
+                Text("🛸", fontSize = 52.sp)
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            Text(
+                text = "GALACTIC PAWNSHOP",
+                color = Color.White,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.8.sp,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "МАСТЕРСКАЯ РЕДКИХ АРТЕФАКТОВ",
+                color = Color(0xFF00E5FF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            LinearProgressIndicator(
+                progress = { progress },
+                color = Color(0xFF00E5FF),
+                trackColor = Color(0xFF162340),
+                modifier = Modifier
+                    .fillMaxWidth(0.75f)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                text = when {
+                    progress < 0.35f -> "Калибровка плазменного верстака..."
+                    progress < 0.72f -> "Загрузка 72 уникальных реставраций и 15 сцен свалки..."
+                    else -> "Синхронизация бортового терминала..."
+                },
+                color = Color(0xFF90A4AE),
+                fontSize = 11.5.sp
+            )
+
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "Нажмите в любом месте, чтобы пропустить",
+                color = Color.White.copy(alpha = 0.45f),
+                fontSize = 10.sp
+            )
+        }
+    }
+}
+
+/**
+ * Экран конфликта с клиентом по истечении 10 минут на ремонт артефакта:
+ * персонаж приходит, грозится позвать полицию либо можно договориться через просмотр рекламы.
+ */
+@Composable
+fun ClientDeadlineThreatDialog(
+    item: RepairItemInstance,
+    location: LocationSpec,
+    onCallPolicePenalty: () -> Unit,
+    onWatchAdResolve: () -> Unit
+) {
+    val artRes = rememberDrawableRes(item.artifact.drawableName)
+    val clientRes = rememberDrawableRes(item.clientDrawable)
+    val policeRes = rememberDrawableRes(location.policeDrawable)
+
+    Dialog(
+        onDismissRequest = { /* Игрок должен сделать выбор */ },
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF120C1E)),
+            border = BorderStroke(2.dp, Color(0xFFFF5252)),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (bgRes != 0) {
+                    if (clientRes != 0) {
                         Image(
-                            painter = painterResource(id = bgRes),
+                            painter = painterResource(clientRes),
                             contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, Color(0xFFFF5252), CircleShape)
+                        )
+                    }
+                    if (artRes != 0) {
+                        Image(
+                            painter = painterResource(artRes),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF1E1733))
+                                .padding(4.dp)
+                        )
+                    }
+                    if (policeRes != 0) {
+                        Image(
+                            painter = painterResource(policeRes),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .alpha(0.85f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = "ВРЕМЯ ВЫШЛО (10:00) • КЛИЕНТ В ЯРОСТИ!",
+                    color = Color(0xFFFF5252),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 14.5.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "${item.clientName} пришёл за вещью «${item.artifact.name}»! Срок ремонта сорван, и клиент грозится немедленно вызвать ${location.policeTitle}!",
+                    color = Color(0xFFE0E0E0),
+                    fontSize = 12.5.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 17.sp
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Button(
+                    onClick = onWatchAdResolve,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    Text(
+                        text = "📺 Договориться (+5 мин. и без полиции)",
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.5.sp
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = onCallPolicePenalty,
+                    border = BorderStroke(1.5.dp, Color(0xFFFF5252)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                ) {
+                    Text(
+                        text = "🚨 Пусть зовёт полицию (Штраф и срыв заказа)",
+                        color = Color(0xFFFF8A80),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Бортовой ноутбук-терминал с вкладками:
+ * 0 — Бонусы, VIP и настройки
+ * 1 — Кодекс (справочник + коллекция артефактов)
+ * 2 — Топ игроков
+ * 3 — Статистика
+ */
+@Composable
+fun LaptopHubDialog(
+    credits: Int,
+    crystals: Int,
+    level: Int,
+    isVip: Boolean,
+    soundEnabled: Boolean,
+    animatedBgEnabled: Boolean,
+    discoveredArtifactIds: Set<String>,
+    ownedToolsCount: Int,
+    stats: GameStatistics,
+    dailyAdsWatched: Int,
+    onToggleSound: () -> Unit,
+    onToggleAnimatedBg: () -> Unit,
+    onWatchAdForCrystals: () -> Unit,
+    onBuyVip: () -> Unit,
+    onOpenLocations: () -> Unit,
+    onRequestReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var codexSubMode by remember { mutableIntStateOf(0) } // 0 - Справочник, 1 - Коллекция вещей
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1224)),
+            border = BorderStroke(1.5.dp, Color(0xFF00E5FF)),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.85f)
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "💻 БОРТОВОЙ ТЕРМИНАЛ ЛОМБАРДА",
+                            color = Color(0xFF00E5FF),
+                            fontWeight = FontWeight.Black,
+                            fontSize = 14.5.sp
+                        )
+                        Text(
+                            text = "Ур. $level • $credits 🪙 • $crystals 💎 ${if (isVip) "• 👑 VIP" else ""}",
+                            color = Color(0xFFB0BEC5),
+                            fontSize = 11.sp
                         )
                     }
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.45f))
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(10.dp)
-                    ) {
-                        if (guardRes != 0) {
-                            Image(
-                                painter = painterResource(id = guardRes),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .border(2.dp, if (guardAlert) Color(0xFFFF5252) else Color(0xFFFFD54F), CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Column {
-                            Text(
-                                text = location.junkyardTitle.ifBlank { "СВАЛКА: ${location.name}" },
-                                color = Color.White,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 13.sp
-                            )
-                            val riskPct = ((searchCount + 1) * 24).coerceAtMost(85)
-                            Text(
-                                text = "Риск обнаружения охраной: $riskPct%",
-                                color = Color(0xFFFFAB40).copy(alpha = pulse),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(logMsg, color = Color(0xFFE0F7FA), fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(10.dp))
-
-                if (guardAlert) {
-                    Text(
-                        text = "🚨 Охранный дроид перехватил сигнал! Откупитесь или вызывайте полицию.",
-                        color = Color(0xFFFF5252),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            if (onBribeGuard()) {
-                                guardAlert = false
-                                logMsg = "Охрана отключила сенсоры. Можно уходить с добычей!"
-                            }
-                        },
-                        enabled = credits >= EconomyBalance.GUARD_BRIBE_CREDITS,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            "Договориться с охраной (${EconomyBalance.GUARD_BRIBE_CREDITS} Cr)",
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = onCaughtByGuard,
-                        border = BorderStroke(1.dp, Color(0xFFFF5252)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Сдаться патрулю сектора", color = Color(0xFFFF8A80))
-                    }
-                } else {
-                    foundPreview?.let { item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF13244B))
-                                .padding(8.dp)
-                        ) {
-                            ArtifactThumbnail(drawableName = item.artifact.drawableName, size = 46)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.artifact.name, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Состояние: ${item.conditionPercent}%", color = Color(0xFF80D8FF), fontSize = 11.sp)
-                            }
-                            Button(
-                                onClick = { onFoundItem(item) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF69F0AE))
-                            ) {
-                                Text("ЗАБРАТЬ", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                val risk = ((searchCount + 1) * 24).coerceAtMost(85)
-                                searchCount++
-                                if (Random.nextInt(100) < risk) {
-                                    guardAlert = true
-                                } else {
-                                    val pool = GameCatalog.allArtifacts.filter { it.locationId == location.id }
-                                        .ifEmpty { GameCatalog.spaceArtifacts }
-                                    val art = pool.random()
-                                    val hasSecond = art.secondaryDamage != null && Random.nextBoolean()
-                                    foundPreview = RepairItemInstance(
-                                        uid = UUID.randomUUID().toString(),
-                                        artifact = art,
-                                        conditionPercent = 28 + Random.nextInt(32),
-                                        activeDamage = art.primaryDamage,
-                                        secondaryPending = if (hasSecond) art.secondaryDamage else null,
-                                        usedHackJob = false,
-                                        isCompleted = false,
-                                        source = "Свалка"
-                                    )
-                                    logMsg = "Обнаружен артефакт! Заберите его или рискните искать дальше."
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("ИСКАТЬ ЕЩЁ", color = Color.Black, fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = onClose, modifier = Modifier.weight(0.8f)) {
-                            Text("Уйти", color = Color.LightGray)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun PoliceEncounterDialog(
-    reason: PoliceViolationReason,
-    policeDrawable: String = "char_space_police",
-    credits: Int,
-    crystals: Int,
-    hasConfiscatableItems: Boolean,
-    onBribeCredits: () -> Unit,
-    onBribeCrystals: () -> Unit,
-    onBribeAd: () -> Unit,
-    onSurrender: () -> Unit
-) {
-    val policeRes = rememberDrawableRes(policeDrawable)
-    val inf = rememberInfiniteTransition(label = "siren")
-    val flash by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
-        label = "f"
-    )
-    val sirenColor = if (flash > 0.5f) Color(0xFFFF1744) else Color(0xFF2979FF)
-
-    Dialog(onDismissRequest = {}) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1022)),
-            border = BorderStroke(2.dp, sirenColor),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text("🚨 ГАЛАКТИЧЕСКАЯ ПОЛИЦИЯ 🚨", color = sirenColor, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                if (policeRes != 0) {
-                    Image(
-                        painter = painterResource(id = policeRes),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(92.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .border(2.dp, sirenColor, CircleShape)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(reason.title, color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text(reason.description, color = Color(0xFFCFD8DC), fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = onBribeCredits,
-                    enabled = credits >= EconomyBalance.POLICE_BRIBE_CREDITS,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "Штраф на месте (${EconomyBalance.POLICE_BRIBE_CREDITS} Cr)",
-                        color = Color.Black,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Button(
-                    onClick = onBribeCrystals,
-                    enabled = crystals >= EconomyBalance.POLICE_BRIBE_CRYSTALS,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE040FB)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "Дипломатический жетон (${EconomyBalance.POLICE_BRIBE_CRYSTALS} 💎)",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Button(
-                    onClick = onBribeAd,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("📺 Амнистия за рекламу", color = Color.Black, fontWeight = FontWeight.Bold)
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                OutlinedButton(
-                    onClick = onSurrender,
-                    border = BorderStroke(1.dp, Color(0xFFFF5252)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = if (hasConfiscatableItems) "Отдать 1 артефакт со склада" else "Оплатить конфискацию (30% Cr)",
-                        color = Color(0xFFFF8A80),
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun SectorsDialog(
-    state: GameState,
-    onSelectSector: (LocationSpec) -> Unit,
-    onClose: () -> Unit
-) {
-    Dialog(onDismissRequest = onClose) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1328)),
-            border = BorderStroke(1.5.dp, Color(0xFF00E5FF)),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(14.dp)
-            ) {
-                Text("🌌 КАРТА СЕКТОРОВ ГАЛАКТИКИ", color = Color(0xFF00E5FF), fontWeight = FontWeight.Black, fontSize = 14.sp)
-
-                GameCatalog.locations.forEach { loc ->
-                    val unlocked = !loc.isLocked
-                    val isCurrent = loc.id == state.currentLocationId
-                    val cardBgRes = rememberDrawableRes(getLocationCardDrawable(loc.id))
-
-                    Card(
-                        border = BorderStroke(
-                            width = if (isCurrent) 2.dp else 1.dp,
-                            color = if (isCurrent) Color(0xFF69F0AE) else Color(0xFF00E5FF).copy(alpha = 0.4f)
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(104.dp)
-                            .clickable(enabled = unlocked) { onSelectSector(loc) }
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .clickable { onDismiss() }
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            if (cardBgRes != 0) {
-                                Image(
-                                    painter = painterResource(id = cardBgRes),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                        Text("✕", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                val tabs = listOf("⚡ Терминал", "📖 Кодекс", "🏆 Топ", "📊 Статистика")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tabs.forEachIndexed { index, title ->
+                        val active = selectedTab == index
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Color(0xFF00E5FF) else Color(0xFF13203B))
+                                .border(
+                                    1.dp,
+                                    if (active) Color.White else Color(0xFF00E5FF).copy(alpha = 0.35f),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { selectedTab = index }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                color = if (active) Color(0xFF04101C) else Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                when (selectedTab) {
+                    // 0. ТЕРМИНАЛ, РЕКЛАМА, VIP, НАСТРОЙКИ
+                    0 -> {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = onOpenLocations,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text("🚀 Карта секторов и фоны лавки", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            }
+
+                            val adsLeft = (EconomyBalance.MAX_DAILY_CRYSTAL_ADS - dailyAdsWatched).coerceAtLeast(0)
+                            Button(
+                                onClick = onWatchAdForCrystals,
+                                enabled = adsLeft > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) {
+                                Text(
+                                    text = "📺 Получить +${EconomyBalance.CRYSTALS_PER_AD} 💎 (осталось $adsLeft/${EconomyBalance.MAX_DAILY_CRYSTAL_ADS})",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.5.sp
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color(0xFF050A18).copy(alpha = 0.90f),
-                                                Color(0xFF050A18).copy(alpha = 0.45f)
-                                            )
-                                        )
-                                    )
-                            )
 
+                            if (!isVip) {
+                                Button(
+                                    onClick = onBuyVip,
+                                    enabled = crystals >= EconomyBalance.VIP_CRYSTAL_COST,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                                ) {
+                                    Text(
+                                        text = "👑 Активировать VIP (${EconomyBalance.VIP_CRYSTAL_COST} 💎)",
+                                        color = Color.Black,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFFFFD54F).copy(alpha = 0.16f))
+                                        .border(1.dp, Color(0xFFFFD54F), RoundedCornerShape(12.dp))
+                                        .padding(12.dp)
+                                ) {
+                                    Text(
+                                        text = "👑 VIP-статус активен: 24 слота склада, 8 слотов витрины, щедрые покупатели!",
+                                        color = Color(0xFFFFD54F),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = onToggleSound,
+                                border = BorderStroke(1.dp, Color(0xFF00E5FF)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
+                            ) {
+                                Text(
+                                    text = if (soundEnabled) "🔊 Звуковые сигналы: ВКЛ" else "🔇 Звуковые сигналы: ВЫКЛ",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onToggleAnimatedBg,
+                                border = BorderStroke(1.dp, Color(0xFF00E5FF)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
+                            ) {
+                                Text(
+                                    text = if (animatedBgEnabled) "✨ Анимация фона лавки: ВКЛ" else "🖼️ Статичный фон лавки",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Spacer(Modifier.height(6.dp))
+
+                            OutlinedButton(
+                                onClick = onRequestReset,
+                                border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(42.dp)
+                            ) {
+                                Text("🗑️ Сбросить весь прогресс", color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    // 1. КОДЕКС (СПРАВОЧНИК + КОЛЛЕКЦИЯ АРТЕФАКТОВ)
+                    1 -> {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = codexSubMode == 0,
+                                onClick = { codexSubMode = 0 },
+                                label = { Text("📚 Правила и советы") }
+                            )
+                            FilterChip(
+                                selected = codexSubMode == 1,
+                                onClick = { codexSubMode = 1 },
+                                label = { Text("🏺 Каталог (${discoveredArtifactIds.size}/${GameCatalog.allArtifacts.size})") }
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+
+                        if (codexSubMode == 0) {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(GameCatalog.codexCategories) { cat ->
+                                    val accent = Color(cat.accentHex)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFF101C36))
+                                            .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                            .padding(12.dp)
+                                    ) {
+                                        Text("${cat.icon} ${cat.title}", color = accent, fontWeight = FontWeight.Black, fontSize = 13.5.sp)
+                                        Spacer(Modifier.height(6.dp))
+                                        cat.entries.forEach { entry ->
+                                            Text("• ${entry.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text(entry.summary, color = Color(0xFFB0BEC5), fontSize = 11.sp)
+                                            entry.tips.forEach { tip ->
+                                                Text("   — $tip", color = Color(0xFF80DEEA), fontSize = 10.5.sp)
+                                            }
+                                            Spacer(Modifier.height(6.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(GameCatalog.allArtifacts, key = { it.id }) { art ->
+                                    val known = art.id in discoveredArtifactIds
+                                    val resId = rememberDrawableRes(art.drawableName)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (known) Color(0xFF111D38) else Color(0xFF0B1120))
+                                            .border(1.dp, if (known) Color(art.rarity.colorHex).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                                            .padding(8.dp)
+                                    ) {
+                                        if (resId != 0) {
+                                            Image(
+                                                painter = painterResource(resId),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(40.dp).alpha(if (known) 1f else 0.25f)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (known) art.name else "Неизвестный артефакт",
+                                                color = if (known) Color.White else Color(0xFF78909C),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.5.sp
+                                            )
+                                            Text(
+                                                text = "${art.rarity.title} • База: ${art.baseValue} 🪙",
+                                                color = Color(art.rarity.colorHex),
+                                                fontSize = 10.5.sp
+                                            )
+                                        }
+                                        Text(if (known) "✅" else "🔒", fontSize = 14.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. ТОП ИГРОКОВ
+                    2 -> {
+                        val entries = remember(level, stats.totalRestored, stats.successfulDeals) {
+                            listOf(
+                                LeaderboardEntry(1, "Архивариус Зет", 50, 420, 610),
+                                LeaderboardEntry(2, "Капитан Бартоломью", 38, 290, 415),
+                                LeaderboardEntry(3, "Антиквар Ковальски", 25, 185, 270),
+                                LeaderboardEntry(4, "Мастер Лира", 14, 92, 140),
+                                LeaderboardEntry(5, "ВЫ (Ваш ломбард)", level, stats.totalRestored, stats.successfulDeals, isPlayer = true),
+                                LeaderboardEntry(6, "Стажёр Борис", 3, 12, 18)
+                            ).sortedWith(compareByDescending<LeaderboardEntry> { it.restored * 10 + it.deals * 5 + it.level * 20 })
+                                .mapIndexed { idx, e -> e.copy(rank = idx + 1) }
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(entries) { row ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (row.isPlayer) Color(0xFF00E5FF).copy(alpha = 0.22f) else Color(0xFF101B33))
+                                        .border(1.5.dp, if (row.isPlayer) Color(0xFF00E5FF) else Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = when (row.rank) {
+                                            1 -> "🥇"
+                                            2 -> "🥈"
+                                            3 -> "🥉"
+                                            else -> "#${row.rank}"
+                                        },
+                                        color = Color(0xFFFFD54F),
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 14.sp,
+                                        modifier = Modifier.width(34.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = row.name,
+                                            color = if (row.isPlayer) Color(0xFF00E5FF) else Color.White,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            text = "Ур. ${row.level} • Починено: ${row.restored} • Сделок: ${row.deals}",
+                                            color = Color(0xFFB0BEC5),
+                                            fontSize = 10.5.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. СТАТИСТИКА
+                    else -> {
+                        val rows = listOf(
+                            "🪙 Текущие кредиты" to "$credits 🪙",
+                            "💎 Кристаллы" to "$crystals 💎",
+                            "⭐ Уровень мастера" to "$level",
+                            "🔧 Отреставрировано вещей" to "${stats.totalRestored}",
+                            "✨ Идеальных реставраций (100%)" to "${stats.idealRestorations}",
+                            "🤝 Успешных сделок в зале" to "${stats.successfulDeals}",
+                            "💰 Лучшая прибыль со сделки" to "${stats.bestProfit} 🪙",
+                            "📈 Всего заработано" to "${stats.totalEarned} 🪙",
+                            "🛸 Вылазок на свалку" to "${stats.scavengeCount}",
+                            "🚨 Визитов полиции" to "${stats.policeVisits}",
+                            "🛠️ Куплено инструментов" to "$ownedToolsCount / ${GameCatalog.allTools.size}",
+                            "🎮 Доступно мини-игр" to "72 ремонта + 15 свалки"
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rows.forEach { (label, value) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF101B33))
+                                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(label, color = Color(0xFFCFD8DC), fontSize = 12.sp)
+                                    Text(value, color = Color(0xFF00E5FF), fontWeight = FontWeight.Black, fontSize = 12.5.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Диалог выбора локации (Космос, Глубины, Зима) и фонов лавки
+ */
+@Composable
+fun LocationsAndBgDialog(
+    currentLocationId: LocationId,
+    selectedBg: String,
+    playerLevel: Int,
+    onSelectLocation: (LocationSpec) -> Unit,
+    onSelectBg: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val activeLoc = remember(currentLocationId) {
+        GameCatalog.locations.firstOrNull { it.id == currentLocationId } ?: GameCatalog.locations.first()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1224)),
+            border = BorderStroke(1.5.dp, Color(0xFF00E5FF)),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.84f)
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🚀 СЕКТОРЫ И ИНТЕРЬЕРЫ ЛАВКИ", color = Color(0xFF00E5FF), fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.1f))
+                            .clickable { onDismiss() }
+                    ) {
+                        Text("✕", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(GameCatalog.locations) { loc ->
+                        val isCurrent = loc.id == currentLocationId
+                        val cardRes = rememberDrawableRes(getLocationCardDrawable(loc.id))
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = if (isCurrent) Color(0xFF14274E) else Color(0xFF0F182E)),
+                            border = BorderStroke(if (isCurrent) 2.dp else 1.dp, if (isCurrent) Color(0xFF00E5FF) else Color.White.copy(alpha = 0.16f)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(12.dp)
+                                modifier = Modifier.padding(10.dp)
                             ) {
+                                if (cardRes != 0) {
+                                    Image(
+                                        painter = painterResource(cardRes),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp))
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(loc.name, color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                                    Text(loc.subtitle, color = Color(0xFFB0BEC5), fontSize = 11.sp, maxLines = 2)
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                if (isCurrent) {
-                                    Text("ВЫ ЗДЕСЬ", color = Color(0xFF69F0AE), fontWeight = FontWeight.Black, fontSize = 11.sp)
-                                } else if (unlocked) {
-                                    Button(
-                                        onClick = { onSelectSector(loc) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("ЛЕТЕТЬ", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    Text(loc.subtitle, color = Color(0xFFB0BEC5), fontSize = 11.sp)
+                                    if (!loc.isLocked) {
+                                        Text("24 мини-игры ремонта + 5 свалки", color = Color(0xFF69F0AE), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                                     }
-                                } else {
-                                    Text("СКОРО", color = Color(0xFFFFAB40), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                }
+                                Button(
+                                    onClick = { if (!loc.isLocked) onSelectLocation(loc) },
+                                    enabled = !loc.isLocked && !isCurrent,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isCurrent) Color(0xFF00C853) else Color(0xFF00E5FF)
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            loc.isLocked -> "Скоро"
+                                            isCurrent -> "Здесь"
+                                            else -> "Лететь"
+                                        },
+                                        color = Color.Black,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 11.sp
+                                    )
                                 }
                             }
                         }
                     }
-                }
 
-                OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                    Text("Закрыть карту", color = Color.LightGray)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun BankDialog(
-    state: GameState,
-    dailyState: DailyRewardState,
-    onWatchCrystalAd: () -> Unit,
-    onExchangeCrystals: (Int, Int) -> Unit,
-    onRefillEnergy: () -> Unit,
-    onActivateVip: () -> Unit,
-    onClose: () -> Unit
-) {
-    val adsLeft = (EconomyBalance.MAX_DAILY_CRYSTAL_ADS - dailyState.adsWatchedToday).coerceAtLeast(0)
-
-    Dialog(onDismissRequest = onClose) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1328)),
-            border = BorderStroke(1.5.dp, Color(0xFFFFD54F)),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(14.dp)
-            ) {
-                Text("🏦 ГАЛАКТИЧЕСКИЙ БАНК И VIP", color = Color(0xFFFFD54F), fontWeight = FontWeight.Black, fontSize = 14.sp)
-
-                Button(
-                    onClick = onWatchCrystalAd,
-                    enabled = adsLeft > 0,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE040FB)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "📺 +${EconomyBalance.CRYSTALS_PER_AD} 💎 за рекламу (осталось $adsLeft/${EconomyBalance.MAX_DAILY_CRYSTAL_ADS})",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
-                }
-
-                Button(
-                    onClick = { onExchangeCrystals(5, 450) },
-                    enabled = state.crystals >= 5,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A2F5A)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Обменять 5 💎 → 450 Cr", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = { onExchangeCrystals(15, 1600) },
-                    enabled = state.crystals >= 15,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A2F5A)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Обменять 15 💎 → 1600 Cr", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = onRefillEnergy,
-                    enabled = state.crystals >= EconomyBalance.ENERGY_CRYSTAL_REFILL_COST && state.energy < state.maxEnergy,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00838F)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Полная энергия ⚡ (${EconomyBalance.ENERGY_CRYSTAL_REFILL_COST} 💎)", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1A0E)),
-                    border = BorderStroke(1.dp, Color(0xFFFFD54F))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            text = if (state.isVip) "👑 VIP-ЛИЦЕНЗИЯ АКТИВНА" else "👑 VIP-ЛИЦЕНЗИЯ ТОРГОВЦА",
-                            color = Color(0xFFFFD54F),
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp
-                        )
-                        Text(
-                            "• 24 слота склада и 8 витрин\n• Бонус к торгу и 20 макс. энергии\n• Мгновенный бонус +1500 Cr и +10 💎",
-                            color = Color(0xFFFFECB3),
-                            fontSize = 11.sp
-                        )
-                        if (!state.isVip) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Button(
-                                onClick = onActivateVip,
-                                enabled = state.crystals >= EconomyBalance.VIP_CRYSTAL_COST,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("АКТИВИРОВАТЬ (${EconomyBalance.VIP_CRYSTAL_COST} 💎)", color = Color.Black, fontWeight = FontWeight.Black)
+                    // Выбор фона текущего сектора
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                        Text("🖼️ Фоны сектора «${activeLoc.name}»:", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            activeLoc.regularBgs.forEachIndexed { idx, bgName ->
+                                val reqLvl = GameCatalog.getRequiredLevelForRegularBg(activeLoc, idx)
+                                val unlocked = playerLevel >= reqLvl
+                                val isSel = selectedBg == bgName
+                                val bgPreviewRes = rememberDrawableRes(bgName)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .width(92.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF101C36))
+                                        .border(if (isSel) 2.dp else 1.dp, if (isSel) Color(0xFF00E5FF) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                        .clickable(enabled = unlocked) { onSelectBg(bgName) }
+                                        .padding(6.dp)
+                                ) {
+                                    if (bgPreviewRes != 0) {
+                                        Image(
+                                            painter = painterResource(bgPreviewRes),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(8.dp)).alpha(if (unlocked) 1f else 0.35f)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = if (unlocked) "Зал #${idx + 1}" else "Ур. $reqLvl",
+                                        color = if (isSel) Color(0xFF00E5FF) else Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
-                }
-
-                OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                    Text("Закрыть", color = Color.LightGray)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsDialog(
-    state: GameState,
-    onToggleSound: () -> Unit,
-    onToggleBg: () -> Unit,
-    onReset: () -> Unit,
-    onClose: () -> Unit
-) {
-    var confirmReset by remember { mutableStateOf(false) }
-
-    Dialog(onDismissRequest = onClose) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1328)),
-            border = BorderStroke(1.dp, Color(0xFF00E5FF)),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp)) {
-                Text("⚙️ НАСТРОЙКИ ИГРЫ", color = Color(0xFF00E5FF), fontWeight = FontWeight.Black, fontSize = 15.sp)
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Звуковые сигналы", color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(checked = state.soundEnabled, onCheckedChange = { onToggleSound() })
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Анимация фонов", color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(checked = state.animatedBg, onCheckedChange = { onToggleBg() })
-                }
-
-                if (!confirmReset) {
-                    OutlinedButton(
-                        onClick = { confirmReset = true },
-                        border = BorderStroke(1.dp, Color(0xFFFF5252)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Сбросить прогресс", color = Color(0xFFFF8A80))
-                    }
-                } else {
-                    Button(
-                        onClick = onReset,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5252)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("ТОЧНО УДАЛИТЬ СОХРАНЕНИЕ?", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                    Text("Готово")
                 }
             }
         }
@@ -573,35 +831,40 @@ fun SettingsDialog(
 fun OfflineIncomeDialog(
     elapsedSeconds: Long,
     earnedCredits: Int,
-    onDoubleWithAd: () -> Unit,
-    onClaim: () -> Unit
+    onClaim: (multiplier: Int) -> Unit
 ) {
     val mins = (elapsedSeconds / 60L).coerceAtLeast(1L)
-    Dialog(onDismissRequest = onClaim) {
+    Dialog(onDismissRequest = { onClaim(1) }) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1328)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
             border = BorderStroke(1.5.dp, Color(0xFF69F0AE)),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(22.dp)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text("⏳ ДОХОД ЗА ВРЕМЯ ОТСУТСТВИЯ", color = Color(0xFF69F0AE), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("Вас не было: $mins мин.", color = Color(0xFFB0BEC5), fontSize = 12.sp)
-                Text("Витрины принесли: +$earnedCredits Cr", color = Color(0xFFFFD54F), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Spacer(modifier = Modifier.height(12.dp))
+            Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("⏳ ПАССИВНЫЙ ДОХОД ЛАВКИ", color = Color(0xFF69F0AE), fontWeight = FontWeight.Black, fontSize = 15.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "За время вашего отсутствия ($mins мин.) голо-витрина принесла прибыль:",
+                    color = Color(0xFFB0BEC5),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("+$earnedCredits 🪙", color = Color(0xFFFFD54F), fontWeight = FontWeight.Black, fontSize = 26.sp)
+                Spacer(Modifier.height(14.dp))
                 Button(
-                    onClick = onDoubleWithAd,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F)),
+                    onClick = { onClaim(2) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("📺 УДВОИТЬ (+${earnedCredits * 2} Cr)", color = Color.Black, fontWeight = FontWeight.Black)
+                    Text("📺 Забрать x2 (+${earnedCredits * 2} 🪙)", fontWeight = FontWeight.Bold)
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(onClick = onClaim, modifier = Modifier.fillMaxWidth()) {
-                    Text("Забрать $earnedCredits Cr", color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = { onClaim(1) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Забрать $earnedCredits 🪙", color = Color.White)
                 }
             }
         }
@@ -609,40 +872,87 @@ fun OfflineIncomeDialog(
 }
 
 @Composable
-fun InterstitialStubDialog(
-    placementLabel: String,
-    onDismiss: () -> Unit
+fun PoliceInspectionDialog(
+    reason: PoliceViolationReason,
+    location: LocationSpec,
+    credits: Int,
+    crystals: Int,
+    onPayCredits: () -> Unit,
+    onPayCrystals: () -> Unit,
+    onWatchAdAmnesty: () -> Unit
 ) {
-    var secLeft by remember { mutableIntStateOf(3) }
-    LaunchedEffect(Unit) {
-        while (secLeft > 0) {
-            delay(1000L)
-            secLeft--
-        }
-    }
-
-    Dialog(onDismissRequest = {}) {
+    val policeRes = rememberDrawableRes(location.policeDrawable)
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0F1E)),
-            border = BorderStroke(1.dp, Color(0xFF00E5FF)),
-            shape = RoundedCornerShape(16.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF140C1C)),
+            border = BorderStroke(2.dp, Color(0xFFFF5252)),
+            shape = RoundedCornerShape(22.dp)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(18.dp)
-            ) {
-                Text("📡 КОСМО-ТРАНСЛЯЦИЯ ($placementLabel)", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("Рекламная пауза торговой гильдии", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(12.dp))
+            Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (policeRes != 0) {
+                    Image(
+                        painter = painterResource(policeRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(76.dp).clip(CircleShape).border(2.dp, Color(0xFFFF5252), CircleShape)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text("🚨 ${reason.title}", color = Color(0xFFFF5252), fontWeight = FontWeight.Black, fontSize = 15.sp, textAlign = TextAlign.Center)
+                Text(location.policeTitle, color = Color(0xFFFFD54F), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(reason.description, color = Color(0xFFCFD8DC), fontSize = 12.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(14.dp))
+
                 Button(
-                    onClick = onDismiss,
-                    enabled = secLeft == 0,
+                    onClick = onPayCredits,
+                    enabled = credits >= EconomyBalance.POLICE_BRIBE_CREDITS,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (secLeft > 0) "Закрыть через $secLeft..." else "ПРОДОЛЖИТЬ ИГРУ")
+                    Text("🪙 Уладить штрафом (${EconomyBalance.POLICE_BRIBE_CREDITS} 🪙)", color = Color.Black, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onPayCrystals,
+                    enabled = crystals >= EconomyBalance.POLICE_BRIBE_CRYSTALS,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("💎 Кристальный пропуск (${EconomyBalance.POLICE_BRIBE_CRYSTALS} 💎)", color = Color.Black, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onWatchAdAmnesty,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("📺 Дипломатическая амнистия (Реклама)", fontWeight = FontWeight.Black)
                 }
             }
         }
     }
+}
+
+@Composable
+fun ConfirmResetDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0F172A),
+        title = { Text("Сбросить прогресс?", color = Color.White, fontWeight = FontWeight.Bold) },
+        text = { Text("Весь капитал, кристаллы, инструменты и прогресс будут сброшены.", color = Color(0xFFB0BEC5)) },
+        confirmButton = {
+            Button(onClick = onConfirm, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000))) {
+                Text("Сбросить")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена", color = Color.White) }
+        }
+    )
 }
