@@ -8,13 +8,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -24,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -223,15 +226,16 @@ fun AnimatedSectorBackground(
             Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(grad)))
         }
 
+        // Облегчённое затемнение, чтобы интерьер лавки оставался максимально ярким и читаемым
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF040914).copy(alpha = 0.44f),
-                            Color(0xFF040914).copy(alpha = 0.30f),
-                            Color(0xFF040914).copy(alpha = 0.70f)
+                            Color(0xFF040914).copy(alpha = 0.28f),
+                            Color(0xFF040914).copy(alpha = 0.14f),
+                            Color(0xFF040914).copy(alpha = 0.56f)
                         )
                     )
                 )
@@ -242,35 +246,35 @@ fun AnimatedSectorBackground(
 }
 
 /**
- * Кинематографическая заставка перелёта ракеты между секторами
- * Использует transition_bg_space / transition_bg_sea / transition_bg_winter, transition_rocket и transition_winter_front
+ * Кинематографическая посадка ракеты на площадку нового сектора
  */
 @Composable
 fun SectorTransitionOverlay(
     targetLocation: LocationSpec,
     onFinished: () -> Unit
 ) {
+    val strings = LocalGameStrings.current
     val bgRes = rememberDrawableRes(getTransitionBgDrawable(targetLocation.id))
     val rocketRes = rememberDrawableRes("transition_rocket")
     val winterFrontRes = rememberDrawableRes("transition_winter_front")
 
     val progress = remember { Animatable(0f) }
-    val inf = rememberInfiniteTransition(label = "rocket_flight")
+    val inf = rememberInfiniteTransition(label = "rocket_landing")
     val engineFlicker by inf.animateFloat(
         initialValue = 0.85f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(tween(95, easing = LinearEasing), RepeatMode.Reverse),
+        targetValue = 1.3f,
+        animationSpec = infiniteRepeatable(tween(80, easing = LinearEasing), RepeatMode.Reverse),
         label = "flame"
     )
-    val wobble by inf.animateFloat(
+    val microShake by inf.animateFloat(
         initialValue = -1f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "wobble"
+        animationSpec = infiniteRepeatable(tween(110, easing = LinearEasing), RepeatMode.Reverse),
+        label = "shake"
     )
 
     val streamParticles = remember {
-        List(28) {
+        List(30) {
             Triple(Random.nextFloat(), Random.nextFloat(), 2f + Random.nextFloat() * 4.5f)
         }
     }
@@ -278,13 +282,14 @@ fun SectorTransitionOverlay(
     LaunchedEffect(targetLocation.id) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 2350, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 2500, easing = CubicBezierEasing(0.22f, 0.85f, 0.36f, 1.0f))
         )
-        delay(120L)
+        delay(220L)
         onFinished()
     }
 
     val p = progress.value
+    val isTouchdown = p >= 0.86f
     val palette = getSectorPalette(targetLocation.id)
 
     Box(
@@ -292,7 +297,6 @@ fun SectorTransitionOverlay(
             .fillMaxSize()
             .background(Color(0xFF030712))
     ) {
-        // 1. Фон перелёта с параллакс-зумом и плавным сдвигом
         if (bgRes != 0) {
             Image(
                 painter = painterResource(id = bgRes),
@@ -301,93 +305,100 @@ fun SectorTransitionOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val scale = 1.14f - p * 0.08f
+                        val scale = 1.15f - p * 0.11f
                         scaleX = scale
                         scaleY = scale
-                        translationX = (0.5f - p) * 65f
+                        translationY = (1f - p) * -45f
                     }
             )
         }
 
-        // Лёгкая кинематографическая виньетка
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF020610).copy(alpha = 0.55f),
+                            Color(0xFF020610).copy(alpha = 0.48f),
                             Color.Transparent,
-                            Color(0xFF020610).copy(alpha = 0.78f)
+                            Color(0xFF020610).copy(alpha = 0.82f)
                         )
                     )
                 )
         )
 
-        // 2. Потоковые частицы (звёзды / пузырьки воды / метель) + реактивный след
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            val rocketX = w * (0.16f + p * 0.68f)
-            val arcY = sin(p * PI.toFloat()) * (h * 0.14f)
-            val rocketY = h * (0.64f - p * 0.24f) - arcY + wobble * 7f
+            val padCenter = Offset(w * 0.5f, h * 0.72f)
+            drawOval(
+                color = palette.primary.copy(alpha = 0.25f + p * 0.45f),
+                topLeft = Offset(padCenter.x - 130f, padCenter.y - 24f),
+                size = Size(260f, 48f),
+                style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(22f, 12f), p * 120f))
+            )
+            drawOval(
+                color = palette.gold.copy(alpha = 0.35f),
+                topLeft = Offset(padCenter.x - 82f, padCenter.y - 14f),
+                size = Size(164f, 28f),
+                style = Stroke(width = 2.5f)
+            )
 
-            // Реактивный след за соплом
-            for (i in 1..14) {
-                val t = i / 14f
-                val trailX = rocketX - t * 190f
-                val trailY = rocketY + t * 58f + sin((p * 24f + i).toDouble()).toFloat() * 5f
-                val rad = (1f - t) * 18f * engineFlicker
-                val col = when {
-                    i < 4 -> Color.White
-                    i < 9 -> Color(0xFFFFD54F)
-                    else -> palette.primary
+            val rocketX = w * (0.28f + p * 0.22f) + (if (!isTouchdown) microShake * 3f else 0f)
+            val rocketY = h * (0.12f + p * 0.51f)
+
+            val thrustPower = (1f - ((p - 0.82f) / 0.18f).coerceIn(0f, 1f))
+            if (thrustPower > 0.05f) {
+                for (i in 1..12) {
+                    val t = i / 12f
+                    val flameY = rocketY + 62f + t * 125f * thrustPower
+                    val flameX = rocketX + sin((p * 30f + i).toDouble()).toFloat() * 7f
+                    val rad = (1f - t) * 20f * engineFlicker * thrustPower
+                    val col = when {
+                        i < 4 -> Color.White
+                        i < 8 -> Color(0xFFFFD54F)
+                        else -> palette.primary
+                    }
+                    drawCircle(
+                        color = col.copy(alpha = (1f - t) * 0.78f),
+                        radius = rad,
+                        center = Offset(flameX, flameY)
+                    )
                 }
-                drawCircle(
-                    color = col.copy(alpha = (1f - t) * 0.72f),
-                    radius = rad,
-                    center = Offset(trailX, trailY)
-                )
             }
 
-            // Встречный поток атмосферы/космоса/воды
-            streamParticles.forEachIndexed { idx, (sx, sy, rad) ->
-                val px = (((sx - p * (1.4f + (idx % 3) * 0.35f)) % 1f + 1f) % 1f) * w
-                val py = sy * h
-                when (targetLocation.id) {
-                    LocationId.SEA -> {
+            if (p > 0.65f) {
+                val dustP = ((p - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                for (side in listOf(-1f, 1f)) {
+                    for (k in 1..6) {
+                        val spreadX = padCenter.x + side * (35f + dustP * (55f + k * 24f))
+                        val spreadY = padCenter.y - sin(dustP * PI.toFloat()) * (12f + k * 4f)
                         drawCircle(
-                            color = Color(0xFF80DEEA).copy(alpha = 0.55f),
-                            radius = rad * 1.4f,
-                            center = Offset(px, py)
-                        )
-                    }
-                    LocationId.WINTER -> {
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.8f),
-                            radius = rad * 1.2f,
-                            center = Offset(px, py)
-                        )
-                    }
-                    else -> {
-                        drawLine(
-                            color = Color.White.copy(alpha = 0.65f),
-                            start = Offset(px, py),
-                            end = Offset(px + 28f, py - 6f),
-                            strokeWidth = rad * 0.7f
+                            color = Color.White.copy(alpha = (1f - dustP * 0.65f) * 0.42f),
+                            radius = 14f + dustP * 22f,
+                            center = Offset(spreadX, spreadY)
                         )
                     }
                 }
+            }
+
+            streamParticles.forEachIndexed { idx, (sx, sy, rad) ->
+                val px = sx * w
+                val py = (((sy - p * (1.2f + (idx % 3) * 0.3f)) % 1f + 1f) % 1f) * h
+                drawCircle(
+                    color = (if (targetLocation.id == LocationId.WINTER) Color.White else palette.primary).copy(alpha = 0.55f),
+                    radius = rad,
+                    center = Offset(px, py)
+                )
             }
         }
 
-        // 3. Ракета (transition_rocket)
         if (rocketRes != 0) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val rocketX = maxWidth * (0.12f + p * 0.62f)
-                val arcOffset = (sin(p * PI.toFloat()) * 78f).dp
-                val rocketY = maxHeight * (0.54f - p * 0.22f) - arcOffset
+                val rocketX = maxWidth * (0.28f + p * 0.22f) - 68.dp
+                val rocketY = maxHeight * (0.08f + p * 0.50f)
+                val tiltAngle = -22f * (1f - (p / 0.82f).coerceIn(0f, 1f))
 
                 Image(
                     painter = painterResource(id = rocketRes),
@@ -396,14 +407,13 @@ fun SectorTransitionOverlay(
                         .offset(x = rocketX, y = rocketY)
                         .size(136.dp)
                         .graphicsLayer {
-                            rotationZ = -18f + wobble * 3.5f + cos(p * PI.toFloat()) * -8f
-                            translationY = wobble * 6f
+                            rotationZ = tiltAngle
+                            translationX = if (!isTouchdown) microShake * 2.5f else 0f
                         }
                 )
             }
         }
 
-        // 4. Передний план сугробов при перелёте в Полярную Резиденцию
         if (targetLocation.id == LocationId.WINTER && winterFrontRes != 0) {
             Image(
                 painter = painterResource(id = winterFrontRes),
@@ -413,22 +423,20 @@ fun SectorTransitionOverlay(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .graphicsLayer {
-                        translationY = (1f - p) * 90f
-                        translationX = -p * 30f
+                        translationY = (1f - p) * 70f
                     }
             )
         }
 
-        // 5. Плашка курса перелёта внизу экрана
         GlassBevelPanel(
-            accentColor = palette.primary,
+            accentColor = if (isTouchdown) Color(0xFF69F0AE) else palette.primary,
             glassTop = palette.glassTop,
             glassBottom = palette.glassBottom,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .systemBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 22.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp)
                 .fillMaxWidth()
         ) {
             Row(
@@ -438,8 +446,8 @@ fun SectorTransitionOverlay(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "ГИПЕРПРЫЖОК • КУРС ЗАДАН",
-                        color = palette.primary,
+                        text = if (isTouchdown) strings.landingTouchdown else strings.landingCourse,
+                        color = if (isTouchdown) Color(0xFF69F0AE) else palette.primary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.sp
@@ -462,14 +470,17 @@ fun SectorTransitionOverlay(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .padding(start = 10.dp)
-                        .background(palette.primary.copy(alpha = 0.2f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .background(
+                            (if (isTouchdown) Color(0xFF69F0AE) else palette.primary).copy(alpha = 0.22f),
+                            RoundedCornerShape(10.dp)
+                        )
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = "${(p * 100).toInt()}%",
-                        color = palette.primary,
+                        text = if (isTouchdown) "✓ 0 м" else "${((1f - p) * 450).toInt()} м",
+                        color = if (isTouchdown) Color(0xFF69F0AE) else palette.primary,
                         fontWeight = FontWeight.Black,
-                        fontSize = 14.sp
+                        fontSize = 13.sp
                     )
                 }
             }
