@@ -116,6 +116,7 @@ object MinigameRegistry {
     private var lastPickedSignature: String = ""
     private var lastPickedSpec: ArtifactMinigameSpec? = null
 
+    // 72 уникальные мини-игры: 24 для Космоса + 24 для Глубин + 24 для Зимы
     val specs: Map<String, ArtifactMinigameSpec> = buildMap {
         fun add(
             id: String,
@@ -139,7 +140,7 @@ object MinigameRegistry {
         add("sp_mg_06", LocationId.SPACE, "Сварка микротрещин дисплея", "Проведите плазменный шов через все узлы трещины", MinigameArchetype.WELD_TRACE, 0xFF00E676, 0xFF00E5FF, 6)
         add("sp_mg_07", LocationId.SPACE, "Синхронизация гиро-колец", "Вращайте луч пальцем и совместите его с зелёной меткой", MinigameArchetype.DIAL_ALIGN, 0xFFFFD54F, 0xFF00E5FF, 5)
         add("sp_mg_08", LocationId.SPACE, "Зачистка грави-пазов", "Тапайте по кристаллам нагара, чтобы сбить их", MinigameArchetype.CHIP_CRUST, 0xFFFF6D00, 0xFFFFAB40, 6)
-        add("sp_mg_09", LocationId.SPACE, "Крио-закалка крио-контура", "Нагрейте сплав до оранжевой зоны и отпустите палец", MinigameArchetype.THERMAL_TEMPER, 0xFF80D8FF, 0xFFFF9100, 5)
+        add("sp_mg_09", LocationId.SPACE, "Крио-закалка контура", "Нагрейте сплав до оранжевой зоны и отпустите палец", MinigameArchetype.THERMAL_TEMPER, 0xFF80D8FF, 0xFFFF9100, 5)
         add("sp_mg_10", LocationId.SPACE, "Магнитная сборка нейро-ядра", "Перетащите парящие фрагменты в центральное кольцо", MinigameArchetype.MAGNETIC_LEVITATE, 0xFFFF4081, 0xFF00E5FF, 4)
         add("sp_mg_11", LocationId.SPACE, "Ультразвук солевых фильтров", "Зажмите палец на пузырях осадка, чтобы растворить их", MinigameArchetype.SONIC_DISSOLVE, 0xFF64FFDA, 0xFF18FFFF, 4)
         add("sp_mg_12", LocationId.SPACE, "Термо-закалка форсунки резака", "Удерживайте палец до оранжевой зоны и отпустите", MinigameArchetype.THERMAL_TEMPER, 0xFFFF3D00, 0xFFFFD740, 5)
@@ -182,7 +183,7 @@ object MinigameRegistry {
         add("sea_mg_23", LocationId.SEA, "Магнитный поиск деталей гарпуна", "Перетащите стальные детали в магнитный уловитель", MinigameArchetype.MAGNETIC_LEVITATE, 0xFFFF6E40, 0xFF18FFFF, 4)
         add("sea_mg_24", LocationId.SEA, "Гидротермальная спайка плиты", "Прогрейте рунный шов до пика и закалите его", MinigameArchetype.THERMAL_TEMPER, 0xFF00E5FF, 0xFFFFD54F, 6)
 
-        // === ЗИМА (10) ===
+        // === ЗИМА (24 — ТОЛЬКО 8 БАЗОВЫХ ТИПОВ ПОЛОМОК!) ===
         add("win_mg_01", LocationId.WINTER, "Запайка хрустального купола", "Ведите палец по трещине купола через все точки", MinigameArchetype.WELD_TRACE, 0xFF80D8FF, 0xFFFFD54F, 5)
         add("win_mg_02", LocationId.WINTER, "Выставление стрелок на 23:55", "Поверните стрелку пальцем к контрольной метке", MinigameArchetype.DIAL_ALIGN, 0xFFFFD54F, 0xFF80D8FF, 5)
         add("win_mg_03", LocationId.WINTER, "Сборка шестерёнок Щелкунчика", "Активируйте узлы механизма по очереди", MinigameArchetype.NODE_SEQUENCE, 0xFFFF5252, 0xFFFFD54F, 6)
@@ -193,6 +194,20 @@ object MinigameRegistry {
         add("win_mg_08", LocationId.WINTER, "Очистка купола дирижабля", "Протрите замёрзшее стекло, водя пальцем по полю", MinigameArchetype.WIPE_SURFACE, 0xFF80D8FF, 0xFFFF80AB, 6)
         add("win_mg_09", LocationId.WINTER, "Прогрев клапана термоса", "Удерживайте палец, чтобы держать нагрев в зелёном окне", MinigameArchetype.PULSE_HOLD, 0xFFFF6E40, 0xFFFFD54F, 4)
         add("win_mg_10", LocationId.WINTER, "Наведение на Северное сияние", "Совместите вектор компаса с контрольной точкой", MinigameArchetype.DIAL_ALIGN, 0xFF69F0AE, 0xFF80D8FF, 6)
+        add("win_mg_11", LocationId.WINTER, "Пайка ледяной гирлянды", "Поочерёдно замкните контакты праздничных кристаллов", MinigameArchetype.NODE_SEQUENCE, 0xFF80D8FF, 0xFFFFD54F, 5)
+        add("win_mg_12", LocationId.WINTER, "Снятие накипи с самовара", "Сотрите соляной и реагентный налёт движениями пальца", MinigameArchetype.WIPE_SURFACE, 0xFFFFAB40, 0xFF80D8FF, 6)
+        add("win_mg_13", LocationId.WINTER, "Сборка редуктора паровоза", "Взведите шестерни Полярного Экспресса по порядку", MinigameArchetype.NODE_SEQUENCE, 0xFFFF5252, 0xFF69F0AE, 6)
+        add("win_mg_14", LocationId.WINTER, "Подзарядка звезды ратуши", "Зажмите палец и удерживайте сияние в зелёной зоне", MinigameArchetype.PULSE_HOLD, 0xFFFFD54F, 0xFF00E5FF, 5)
+        add("win_mg_15", LocationId.WINTER, "Спайка витражной снежинки", "Соедините хрустальные лучи сплошным швом", MinigameArchetype.WELD_TRACE, 0xFF40C4FF, 0xFFE040FB, 5)
+        add("win_mg_16", LocationId.WINTER, "Юстировка барометра ледника", "Выставьте стрелку метеостанции на зелёную метку", MinigameArchetype.DIAL_ALIGN, 0xFF80D8FF, 0xFF69F0AE, 5)
+        add("win_mg_17", LocationId.WINTER, "Протирка оптики снегохода", "Очистите заиндевевшее стекло круговыми движениями", MinigameArchetype.WIPE_SURFACE, 0xFFE0F7FA, 0xFF80D8FF, 7)
+        add("win_mg_18", LocationId.WINTER, "Очистка медальона Королевы", "Снимите слой крио-смолы плавными движениями пальца", MinigameArchetype.WIPE_SURFACE, 0xFF00E5FF, 0xFFE040FB, 6)
+        add("win_mg_19", LocationId.WINTER, "Стабилизация изотоп-грелки", "Удерживайте тепловой импульс в зелёном секторе", MinigameArchetype.PULSE_HOLD, 0xFFFF9100, 0xFFFFD54F, 4)
+        add("win_mg_20", LocationId.WINTER, "Перепайка полярного телеграфа", "Замкните контакты катушки связи по порядку", MinigameArchetype.NODE_SEQUENCE, 0xFF69F0AE, 0xFFFFD54F, 5)
+        add("win_mg_21", LocationId.WINTER, "Снятие наледи с графина", "Расколите ледяные наросты точными нажатиями", MinigameArchetype.CHIP_CRUST, 0xFF80D8FF, 0xFFFFAB40, 6)
+        add("win_mg_22", LocationId.WINTER, "Скол инея с полозьев саней", "Сбейте корку льда с механического оленя тапами", MinigameArchetype.CHIP_CRUST, 0xFF40C4FF, 0xFFFFD54F, 7)
+        add("win_mg_23", LocationId.WINTER, "Настройка призм калейдоскопа", "Поверните кольцо линз до совпадения узора", MinigameArchetype.DIAL_ALIGN, 0xFFE040FB, 0xFF69F0AE, 5)
+        add("win_mg_24", LocationId.WINTER, "Запайка трещин Сердца Мерзлоты", "Проведите хрустальный шов по всем граням артефакта", MinigameArchetype.WELD_TRACE, 0xFF00E5FF, 0xFFFFD54F, 6)
     }
 
     fun archetypesForDamage(damageType: DamageType): Set<MinigameArchetype> = when (damageType) {
@@ -222,30 +237,36 @@ object MinigameRegistry {
         val recent = buildList {
             if (prefs != null) addAll(prefs.recentMinigameIds)
             addAll(sessionRecentIds)
-        }.takeLast(5)
+        }.takeLast(6)
 
-        val allowedArchetypes = archetypesForDamage(activeDamage)
+        val allowedArchetypes = if (artifact.locationId == LocationId.WINTER) {
+            archetypesForDamage(activeDamage).filterNot {
+                it == MinigameArchetype.THERMAL_TEMPER ||
+                    it == MinigameArchetype.MAGNETIC_LEVITATE ||
+                    it == MinigameArchetype.SONIC_DISSOLVE
+            }.toSet()
+        } else {
+            archetypesForDamage(activeDamage)
+        }
+
         val locationPool = specs.values.filter { it.locationId == artifact.locationId }
             .ifEmpty { specs.values.toList() }
 
+        val exactSpec = artifact.minigameId.takeIf { it.isNotBlank() }?.let { specs[it] }
         val strictNonRecent = locationPool.filter {
-            it.archetype in allowedArchetypes && it.id !in recent
-        }
-        val crossLocNonRecent = specs.values.filter {
             it.archetype in allowedArchetypes && it.id !in recent
         }
         val locationNonRecent = locationPool.filter { it.id !in recent }
 
-        val candidatePool = when {
-            strictNonRecent.isNotEmpty() -> strictNonRecent
-            crossLocNonRecent.isNotEmpty() -> crossLocNonRecent
-            locationNonRecent.isNotEmpty() -> locationNonRecent
-            else -> locationPool
+        val chosen = when {
+            exactSpec != null && exactSpec.archetype in allowedArchetypes && exactSpec.id !in recent -> exactSpec
+            strictNonRecent.isNotEmpty() -> strictNonRecent.random()
+            locationNonRecent.isNotEmpty() -> locationNonRecent.random()
+            exactSpec != null -> exactSpec
+            else -> locationPool.random()
         }
 
-        val chosen = candidatePool.random()
-
-        if (sessionRecentIds.size >= 5) sessionRecentIds.removeFirst()
+        if (sessionRecentIds.size >= 6) sessionRecentIds.removeFirst()
         sessionRecentIds.addLast(chosen.id)
 
         lastPickedSignature = signature
@@ -269,7 +290,7 @@ fun ArtifactMinigameStage(
             val storage = GamePrefsStorage(context)
             val current = storage.recentMinigameIds
             if (current.lastOrNull() != spec.id) {
-                storage.recentMinigameIds = (current.filterNot { it == spec.id } + spec.id).takeLast(5)
+                storage.recentMinigameIds = (current.filterNot { it == spec.id } + spec.id).takeLast(6)
             }
         }
     }
