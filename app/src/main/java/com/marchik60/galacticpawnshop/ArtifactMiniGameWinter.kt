@@ -112,11 +112,12 @@ private fun WinterFrostSweepGame(
         instruction = "Проводите пальцем по снежным хлопьям, чтобы счистить иней с артефакта",
         counterBadge = "$cleaned/$totalSpots",
         progress = progress,
-        accent = Color(0xFF81D4FA),
-        arenaBg = Color(0xFF0A172B),
+        accent = Color(0xFF80D8FF),
+        arenaBg = Color(0xFF07152E),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.WINTER,
         combo = combo,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
@@ -141,9 +142,9 @@ private fun WinterFrostSweepGame(
                     combo = if (now - lastHitTime < 450L) (combo + 1).coerceAtMost(5) else 1
                     lastHitTime = now
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    repeat(7) {
+                    repeat(8) {
                         val ang = Random.nextFloat() * 6.28f
-                        flakes.add(FxParticle(pos.x, pos.y, cos(ang) * 4.5f, sin(ang) * 4.5f, 6.5f, Color(0xFFE1F5FE)))
+                        flakes.add(FxParticle(pos.x, pos.y, cos(ang) * 4.5f, sin(ang) * 4.5f, 7f, if (it % 2 == 0) Color(0xFFE1F5FE) else Color(0xFFFFD54F)))
                     }
                     stepCallback(currentTool.speedMultiplier * (1f + (combo - 1) * 0.08f))
                     if (frostSpots.isEmpty() && !done) {
@@ -159,21 +160,20 @@ private fun WinterFrostSweepGame(
             Image(
                 painter = painterResource(artRes),
                 contentDescription = null,
-                modifier = Modifier.size(250.dp),
-                alpha = 0.35f + progress * 0.65f
+                modifier = Modifier.size(255.dp),
+                alpha = 0.38f + progress * 0.62f
             )
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF81D4FA))
             frostSpots.forEach { pt ->
                 val c = Offset(pt.x * size.width, pt.y * size.height)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFE1F5FE).copy(alpha = 0.94f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = 0.96f), Color(0xFF80D8FF).copy(alpha = 0.65f), Color.Transparent),
                         center = c,
-                        radius = 64f
+                        radius = 66f
                     ),
-                    radius = 64f,
+                    radius = 66f,
                     center = c
                 )
             }
@@ -183,11 +183,11 @@ private fun WinterFrostSweepGame(
             warmPos?.let { pos ->
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFFB300).copy(alpha = 0.7f), Color.Transparent),
+                        colors = listOf(Color(0xFFFFD54F).copy(alpha = 0.75f), Color(0xFFFF6D00).copy(alpha = 0.25f), Color.Transparent),
                         center = pos,
-                        radius = 96f
+                        radius = 100f
                     ),
-                    radius = 96f,
+                    radius = 100f,
                     center = pos
                 )
             }
@@ -225,11 +225,12 @@ private fun WinterThermalMeltGame(
         instruction = "Интенсивно водите пальцем по ледяной корке, чтобы полностью растопить её",
         counterBadge = "${(melt * 100).roundToInt()}%",
         progress = melt,
-        accent = Color(0xFFFFB300),
-        arenaBg = Color(0xFF0A172B),
+        accent = Color(0xFFFFD54F),
+        arenaBg = Color(0xFF07152E),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.WINTER,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
         onSelectTool = onSelectTool,
@@ -263,12 +264,11 @@ private fun WinterThermalMeltGame(
             Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(245.dp))
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFFFFB300))
             val r = size.minDimension * 0.38f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF81D4FA).copy(alpha = (1f - melt) * 0.80f),
+                        Color(0xFFB3E5FC).copy(alpha = (1f - melt) * 0.85f),
                         Color(0xFF0288D1).copy(alpha = (1f - melt) * 0.45f)
                     ),
                     center = center,
@@ -280,11 +280,11 @@ private fun WinterThermalMeltGame(
             heatPos?.let { p ->
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color(0xFFFFB300).copy(alpha = 0.65f), Color.Transparent),
+                        listOf(Color(0xFFFFD54F).copy(alpha = 0.7f), Color.Transparent),
                         center = p,
-                        radius = 90f
+                        radius = 96f
                     ),
-                    radius = 90f,
+                    radius = 96f,
                     center = p
                 )
             }
@@ -319,10 +319,11 @@ private fun WinterRelayBalanceGame(
         counterBadge = "$okCount/3",
         progress = okCount / 3f,
         accent = Color(0xFFFFD54F),
-        arenaBg = Color(0xFF0A172B),
+        arenaBg = Color(0xFF07152E),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.WINTER,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
         onSelectTool = onSelectTool,
@@ -341,15 +342,15 @@ private fun WinterRelayBalanceGame(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.5.dp, if (ok) Color(0xFF69F0AE).copy(alpha = 0.7f) else Color.White.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
+                        .background(Color(0xFF0B1D3A).copy(alpha = 0.88f))
+                        .border(1.5.dp, if (ok) Color(0xFF69F0AE).copy(alpha = 0.75f) else Color(0xFF80D8FF).copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                         .padding(12.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("КАНАЛ #${idx + 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text("КРИО-КАНАЛ #${idx + 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black)
                         Text(
                             text = if (ok) "● СТАБИЛЬНО" else "▲ СМЕЩЕНИЕ",
-                            color = if (ok) Color(0xFF69F0AE) else Color(0xFFFFAB40),
+                            color = if (ok) Color(0xFF69F0AE) else Color(0xFFFFD54F),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -424,11 +425,12 @@ private fun WinterCryoBondGame(
         instruction = "Проведите пальцем по линии разлома через все белые контрольные точки",
         counterBadge = "${(bond * 100).roundToInt()}%",
         progress = bond,
-        accent = Color(0xFF80DEEA),
-        arenaBg = Color(0xFF0A172B),
+        accent = Color(0xFF80D8FF),
+        arenaBg = Color(0xFF07152E),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.WINTER,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
         onSelectTool = onSelectTool,
@@ -460,25 +462,27 @@ private fun WinterCryoBondGame(
         }
     ) {
         if (artRes != 0) {
-            Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(235.dp), alpha = 0.6f)
+            Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(235.dp), alpha = 0.62f)
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF80DEEA))
             for (i in 0 until nodes.size - 1) {
                 val p1 = Offset(nodes[i].x * size.width, nodes[i].y * size.height)
                 val p2 = Offset(nodes[i + 1].x * size.width, nodes[i + 1].y * size.height)
                 val ok = i < bondedIndex
+                if (ok) {
+                    drawLine(Color(0xFFFFD54F).copy(alpha = 0.35f), p1, p2, 32f, StrokeCap.Round)
+                }
                 drawLine(
-                    color = if (ok) Color(0xFFFFD54F) else Color(0xFF4FC3F7).copy(alpha = 0.45f),
+                    color = if (ok) Color(0xFFFFD54F) else Color(0xFF80D8FF).copy(alpha = 0.5f),
                     start = p1,
                     end = p2,
-                    strokeWidth = if (ok) 16f else 18f,
+                    strokeWidth = if (ok) 15f else 18f,
                     cap = StrokeCap.Round
                 )
             }
             nodes.getOrNull(bondedIndex + 1)?.let { next ->
                 val c = Offset(next.x * size.width, next.y * size.height)
-                drawCircle(Color(0xFFFFD54F).copy(alpha = 0.4f), radius = 40f, center = c)
+                drawCircle(Color(0xFFFFD54F).copy(alpha = 0.42f), radius = 42f, center = c)
                 drawCircle(Color.White, radius = 14f, center = c)
             }
             fingerPos?.let { p ->
@@ -531,10 +535,11 @@ private fun WinterClockworkSyncGame(
         counterBadge = "$ticks/5",
         progress = ticks / 5f,
         accent = Color(0xFFFFD54F),
-        arenaBg = Color(0xFF0A172B),
+        arenaBg = Color(0xFF07152E),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.WINTER,
         isWarning = missFeedback,
         combo = combo,
         availableTools = availableTools,
@@ -591,7 +596,6 @@ private fun WinterClockworkSyncGame(
             Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(160.dp), alpha = 0.35f)
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFFFFD54F))
             val pivot = Offset(center.x, size.height * 0.16f)
             val len = size.height * 0.68f
             drawLine(
