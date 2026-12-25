@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -28,7 +27,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -78,21 +76,6 @@ data class ArtifactMinigameSpec(
     val complexity: Int = 5
 )
 
-internal fun DrawScope.drawCyberGrid(color: Color, alpha: Float = 0.08f, stepDp: Float = 22f) {
-    val step = stepDp.dp.toPx().coerceAtLeast(8f)
-    val lineColor = color.copy(alpha = alpha)
-    var x = 0f
-    while (x <= size.width) {
-        drawLine(lineColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
-        x += step
-    }
-    var y = 0f
-    while (y <= size.height) {
-        drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-        y += step
-    }
-}
-
 @Composable
 fun GlassBevelPanel(
     accentColor: Color,
@@ -100,18 +83,18 @@ fun GlassBevelPanel(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1226).copy(alpha = 0.96f)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF070E20).copy(alpha = 0.97f)),
         border = BorderStroke(
-            width = 1.5.dp,
-            brush = Brush.verticalGradient(listOf(accentColor, accentColor.copy(alpha = 0.35f)))
+            width = 1.6.dp,
+            brush = Brush.verticalGradient(listOf(accentColor, Color.White.copy(alpha = 0.45f), accentColor.copy(alpha = 0.35f)))
         ),
-        shape = RoundedCornerShape(20.dp),
-        modifier = modifier.shadow(16.dp, RoundedCornerShape(20.dp))
+        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.shadow(18.dp, RoundedCornerShape(22.dp))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.12f), Color.Transparent)))
+                .background(Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.14f), Color.Transparent)))
                 .padding(16.dp),
             content = content
         )
@@ -226,9 +209,6 @@ object MinigameRegistry {
         }
     }
 
-    /**
-     * Подбирает уникальную игру для локации так, чтобы она не повторялась минимум 5 ходов подряд.
-     */
     fun forArtifact(
         artifact: ArtifactSpec,
         activeDamage: DamageType = artifact.primaryDamage,
@@ -284,6 +264,12 @@ fun ArtifactMinigameStage(
     val speed = speedMultiplier.coerceIn(0.6f, 3.0f)
     val context = LocalContext.current
 
+    val biome = when (spec.locationId) {
+        LocationId.SPACE -> ArenaBiome.SPACE
+        LocationId.SEA -> ArenaBiome.SEA
+        LocationId.WINTER -> ArenaBiome.WINTER
+    }
+
     LaunchedEffect(spec.id) {
         runCatching {
             MinigameRegistry.recordPlayed(spec.id, GamePrefsStorage(context))
@@ -294,14 +280,20 @@ fun ArtifactMinigameStage(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(18.dp))
-            .clip(RoundedCornerShape(18.dp))
+            .shadow(16.dp, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0E1830).copy(alpha = 0.96f), Color(0xFF060B17).copy(alpha = 0.98f))
+                    listOf(Color(0xFF0C162E).copy(alpha = 0.97f), Color(0xFF050A16).copy(alpha = 0.99f))
                 )
             )
-            .border(1.5.dp, spec.accentColor.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+            .border(
+                width = 1.6.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(spec.accentColor, Color.White.copy(alpha = 0.5f), spec.accentColor)
+                ),
+                shape = RoundedCornerShape(20.dp)
+            )
             .padding(12.dp)
     ) {
         Row(
@@ -314,15 +306,15 @@ fun ArtifactMinigameStage(
                 color = Color.White,
                 fontWeight = FontWeight.Black,
                 fontSize = 13.sp,
-                letterSpacing = 0.4.sp,
+                letterSpacing = 0.5.sp,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(spec.accentColor.copy(alpha = 0.22f))
-                    .border(1.dp, spec.accentColor.copy(alpha = 0.75f), RoundedCornerShape(8.dp))
+                    .background(spec.accentColor.copy(alpha = 0.24f))
+                    .border(1.dp, spec.accentColor.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -342,8 +334,12 @@ fun ArtifactMinigameStage(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(spec.accentColor.copy(alpha = 0.14f))
-                .border(1.dp, spec.accentColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(spec.accentColor.copy(alpha = 0.22f), Color(0xFF0A1224))
+                    )
+                )
+                .border(1.dp, spec.accentColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 7.dp)
         ) {
             Box(
@@ -351,7 +347,7 @@ fun ArtifactMinigameStage(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(spec.accentColor.copy(alpha = 0.25f))
+                    .background(spec.accentColor.copy(alpha = 0.28f))
             ) {
                 Text(text = spec.mechanic.icon, fontSize = 15.sp)
             }
@@ -374,6 +370,7 @@ fun ArtifactMinigameStage(
             secondary = spec.secondaryColor,
             complexity = spec.complexity,
             speed = speed,
+            biome = biome,
             onProgressDelta = onProgressDelta
         )
     }
@@ -391,633 +388,625 @@ fun RenderUniqueMechanicCanvas(
     secondary: Color,
     complexity: Int,
     speed: Float,
-    heightDp: Int = 142,
+    heightDp: Int = 148,
+    biome: ArenaBiome = ArenaBiome.SPACE,
     onProgressDelta: (Float) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val deltaCb by rememberUpdatedState(onProgressDelta)
-    val boxMod = Modifier
+    val frameMod = Modifier
         .fillMaxWidth()
         .height(heightDp.dp)
-        .clip(RoundedCornerShape(14.dp))
-        .background(Color(0xFF070D1C))
-        .border(1.2.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(16.dp))
+        .background(Color(0xFF060B18))
+        .border(
+            width = 1.4.dp,
+            brush = Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.35f), accent)),
+            shape = RoundedCornerShape(16.dp)
+        )
 
-    when (mechanic) {
-        UniqueMechanicType.M01_ORBIT_RING_LOCK -> {
-            val target = remember(id) { (Random(id.hashCode()).nextFloat() * 280f) + 40f }
-            var angle by remember(id) { mutableFloatStateOf((target + 150f) % 360f) }
-            val diff = abs(((angle - target + 540f) % 360f) - 180f)
-            val ok = diff < 20f
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    val deg = ((atan2(ch.position.y - size.height / 2f, ch.position.x - size.width / 2f) * 180.0 / PI).toFloat() + 360f) % 360f
-                    angle = deg
-                    if (abs(((deg - target + 540f) % 360f) - 180f) < 20f) deltaCb(0.06f * speed)
+    Box(modifier = frameMod) {
+        BiomeAnimatedBackdrop(biome = biome, accent = accent)
+
+        val canvasMod = Modifier.fillMaxSize()
+
+        when (mechanic) {
+            UniqueMechanicType.M01_ORBIT_RING_LOCK -> {
+                val target = remember(id) { (Random(id.hashCode()).nextFloat() * 280f) + 40f }
+                var angle by remember(id) { mutableFloatStateOf((target + 150f) % 360f) }
+                val diff = abs(((angle - target + 540f) % 360f) - 180f)
+                val ok = diff < 20f
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        val deg = ((atan2(ch.position.y - size.height / 2f, ch.position.x - size.width / 2f) * 180.0 / PI).toFloat() + 360f) % 360f
+                        angle = deg
+                        if (abs(((deg - target + 540f) % 360f) - 180f) < 20f) deltaCb(0.06f * speed)
+                    }
+                }) {
+                    val r = size.minDimension * 0.39f
+                    drawCircle(accent.copy(alpha = 0.25f), r, style = Stroke(12.dp.toPx()))
+                    val tRad = Math.toRadians(target.toDouble())
+                    drawCircle(Color(0xFF69F0AE).copy(alpha = 0.35f), 18.dp.toPx(), Offset(center.x + cos(tRad).toFloat() * r, center.y + sin(tRad).toFloat() * r))
+                    drawCircle(Color(0xFF69F0AE), 11.dp.toPx(), Offset(center.x + cos(tRad).toFloat() * r, center.y + sin(tRad).toFloat() * r))
+                    val cRad = Math.toRadians(angle.toDouble())
+                    val pos = Offset(center.x + cos(cRad).toFloat() * r, center.y + sin(cRad).toFloat() * r)
+                    drawLine(if (ok) Color(0xFF69F0AE) else accent, center, pos, 5.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(if (ok) Color(0xFF69F0AE) else secondary, 11.dp.toPx(), pos)
                 }
-            }) {
-                drawCyberGrid(accent)
-                val r = size.minDimension * 0.39f
-                drawCircle(accent.copy(alpha = 0.22f), r, style = Stroke(12.dp.toPx()))
-                val tRad = Math.toRadians(target.toDouble())
-                drawCircle(Color(0xFF69F0AE), 11.dp.toPx(), Offset(center.x + cos(tRad).toFloat() * r, center.y + sin(tRad).toFloat() * r))
-                val cRad = Math.toRadians(angle.toDouble())
-                val pos = Offset(center.x + cos(cRad).toFloat() * r, center.y + sin(cRad).toFloat() * r)
-                drawLine(if (ok) Color(0xFF69F0AE) else accent, center, pos, 5.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(if (ok) Color(0xFF69F0AE) else secondary, 11.dp.toPx(), pos)
             }
-        }
 
-        UniqueMechanicType.M02_PLASMA_SWEEP -> {
-            val spots = remember(id) {
-                val r = Random(id.hashCode())
-                mutableStateListOf<Offset>().apply { repeat(complexity + 4) { add(Offset(0.16f + r.nextFloat() * 0.68f, 0.2f + r.nextFloat() * 0.6f)) } }
-            }
-            var finger by remember(id) { mutableStateOf<Offset?>(null) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures(onDragEnd = { finger = null }) { ch, _ ->
-                    ch.consume()
-                    finger = ch.position
-                    val nx = ch.position.x / size.width.coerceAtLeast(1)
-                    val ny = ch.position.y / size.height.coerceAtLeast(1)
-                    val idx = spots.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.15f }
-                    if (idx >= 0) {
-                        spots.removeAt(idx)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.14f * speed)
-                        if (spots.isEmpty()) {
-                            val r = Random(System.nanoTime())
-                            repeat(complexity + 3) { spots.add(Offset(0.18f + r.nextFloat() * 0.64f, 0.22f + r.nextFloat() * 0.56f)) }
+            UniqueMechanicType.M02_PLASMA_SWEEP -> {
+                val spots = remember(id) {
+                    val r = Random(id.hashCode())
+                    mutableStateListOf<Offset>().apply { repeat(complexity + 4) { add(Offset(0.16f + r.nextFloat() * 0.68f, 0.2f + r.nextFloat() * 0.6f)) } }
+                }
+                var finger by remember(id) { mutableStateOf<Offset?>(null) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures(onDragEnd = { finger = null }) { ch, _ ->
+                        ch.consume()
+                        finger = ch.position
+                        val nx = ch.position.x / size.width.coerceAtLeast(1)
+                        val ny = ch.position.y / size.height.coerceAtLeast(1)
+                        val idx = spots.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.15f }
+                        if (idx >= 0) {
+                            spots.removeAt(idx)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            deltaCb(0.14f * speed)
+                            if (spots.isEmpty()) {
+                                val r = Random(System.nanoTime())
+                                repeat(complexity + 3) { spots.add(Offset(0.18f + r.nextFloat() * 0.64f, 0.22f + r.nextFloat() * 0.56f)) }
+                            }
                         }
                     }
-                }
-            }) {
-                drawCyberGrid(accent)
-                spots.forEach { p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(secondary.copy(alpha = 0.5f), 20.dp.toPx(), c)
-                    drawCircle(Color.White.copy(alpha = 0.45f), 8.dp.toPx(), c)
-                }
-                finger?.let { drawCircle(accent.copy(alpha = 0.6f), 24.dp.toPx(), it, style = Stroke(3.dp.toPx())) }
-            }
-        }
-
-        UniqueMechanicType.M03_VECTOR_LASER_CUT -> {
-            val pts = remember(id) {
-                val r = Random(id.hashCode())
-                (0..4).map { i -> Offset(0.14f + i * 0.18f, 0.5f + sin(i * 1.4 + r.nextDouble()).toFloat() * 0.28f) }
-            }
-            var step by remember(id) { mutableIntStateOf(0) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    val nx = ch.position.x / size.width.coerceAtLeast(1)
-                    val ny = ch.position.y / size.height.coerceAtLeast(1)
-                    if (hypot(pts[step].x - nx, pts[step].y - ny) < 0.15f) {
-                        step = (step + 1) % pts.size
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.20f * speed)
+                }) {
+                    spots.forEach { p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        drawCircle(secondary.copy(alpha = 0.55f), 20.dp.toPx(), c)
+                        drawCircle(Color.White.copy(alpha = 0.5f), 8.dp.toPx(), c)
                     }
-                }
-            }) {
-                drawCyberGrid(accent)
-                for (i in 0 until pts.size - 1) {
-                    drawLine(
-                        if (i < step) accent else Color(0xFF37474F),
-                        Offset(pts[i].x * size.width, pts[i].y * size.height),
-                        Offset(pts[i + 1].x * size.width, pts[i + 1].y * size.height),
-                        if (i < step) 7.dp.toPx() else 3.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-                pts.forEachIndexed { idx, p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(if (idx == step) secondary else accent, if (idx == step) 13.dp.toPx() else 6.dp.toPx(), c)
+                    finger?.let { drawCircle(accent.copy(alpha = 0.7f), 24.dp.toPx(), it, style = Stroke(3.dp.toPx())) }
                 }
             }
-        }
 
-        UniqueMechanicType.M04_CAPACITOR_HOLD -> {
-            var hold by remember(id) { mutableStateOf(false) }
-            var charge by remember(id) { mutableFloatStateOf(0.2f) }
-            val inGreen = charge in 0.55f..0.85f
-            LaunchedEffect(id, hold, speed) {
-                while (true) {
-                    delay(30L)
-                    charge = if (hold) (charge + 0.026f).coerceAtMost(1f) else (charge - 0.022f).coerceAtLeast(0f)
-                    if (charge in 0.55f..0.85f) deltaCb(0.036f * speed)
+            UniqueMechanicType.M03_VECTOR_LASER_CUT -> {
+                val pts = remember(id) {
+                    val r = Random(id.hashCode())
+                    (0..4).map { i -> Offset(0.14f + i * 0.18f, 0.5f + sin(i * 1.4 + r.nextDouble()).toFloat() * 0.28f) }
                 }
-            }
-            Box(boxMod.pointerInput(id) {
-                detectTapGestures(onPress = { hold = true; tryAwaitRelease(); hold = false })
-            }.padding(16.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))) {
-                        drawRect(Color(0xFF16223A))
-                        drawRect(Color(0xFF00E676).copy(alpha = 0.35f), Offset(size.width * 0.55f, 0f), Size(size.width * 0.30f, size.height))
-                        drawRect(if (inGreen) Color(0xFF00E676) else accent, Offset.Zero, Size(size.width * charge, size.height))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(if (inGreen) "⚡ УДЕРЖИВАЙТЕ В ЗЕЛЁНОМ ОКНЕ!" else "ЗАЖМИТЕ И УДЕРЖИВАЙТЕ ПАЛЕЦ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.5.sp)
-                }
-            }
-        }
-
-        UniqueMechanicType.M05_CRYSTAL_SHATTER -> {
-            val crystals = remember(id) {
-                val r = Random(id.hashCode())
-                mutableStateListOf<Offset>().apply { repeat(6) { add(Offset(0.16f + r.nextFloat() * 0.68f, 0.22f + r.nextFloat() * 0.56f)) } }
-            }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures { tap ->
-                    val nx = tap.x / size.width.coerceAtLeast(1)
-                    val ny = tap.y / size.height.coerceAtLeast(1)
-                    val idx = crystals.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.17f }
-                    if (idx >= 0) {
-                        crystals.removeAt(idx)
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.18f * speed)
-                        if (crystals.isEmpty()) {
-                            val r = Random(System.nanoTime())
-                            repeat(6) { crystals.add(Offset(0.18f + r.nextFloat() * 0.64f, 0.22f + r.nextFloat() * 0.56f)) }
+                var step by remember(id) { mutableIntStateOf(0) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        val nx = ch.position.x / size.width.coerceAtLeast(1)
+                        val ny = ch.position.y / size.height.coerceAtLeast(1)
+                        if (hypot(pts[step].x - nx, pts[step].y - ny) < 0.15f) {
+                            step = (step + 1) % pts.size
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            deltaCb(0.20f * speed)
                         }
                     }
-                }
-            }) {
-                drawCyberGrid(accent)
-                crystals.forEach { p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    val rad = 17.dp.toPx()
-                    val path = Path().apply {
-                        moveTo(c.x, c.y - rad); lineTo(c.x + rad, c.y); lineTo(c.x, c.y + rad); lineTo(c.x - rad, c.y); close()
+                }) {
+                    for (i in 0 until pts.size - 1) {
+                        drawLine(
+                            if (i < step) accent else Color(0xFF37474F),
+                            Offset(pts[i].x * size.width, pts[i].y * size.height),
+                            Offset(pts[i + 1].x * size.width, pts[i + 1].y * size.height),
+                            if (i < step) 7.dp.toPx() else 3.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
                     }
-                    drawPath(path, accent.copy(alpha = 0.85f))
-                    drawPath(path, Color.White, style = Stroke(2.dp.toPx()))
-                }
-            }
-        }
-
-        UniqueMechanicType.M06_CONSTELLATION_LINK -> {
-            val stars = remember(id) {
-                (0 until 5).map { i ->
-                    val a = (2.0 * PI * i / 5.0) - PI / 2.0
-                    Offset(0.5f + cos(a).toFloat() * 0.34f, 0.5f + sin(a).toFloat() * 0.32f)
-                }
-            }
-            var cur by remember(id) { mutableIntStateOf(0) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures { tap ->
-                    val nx = tap.x / size.width.coerceAtLeast(1)
-                    val ny = tap.y / size.height.coerceAtLeast(1)
-                    if (hypot(stars[cur].x - nx, stars[cur].y - ny) < 0.17f) {
-                        cur = (cur + 1) % stars.size
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.21f * speed)
+                    pts.forEachIndexed { idx, p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        drawCircle(if (idx == step) secondary else accent, if (idx == step) 13.dp.toPx() else 6.dp.toPx(), c)
                     }
                 }
-            }) {
-                drawCyberGrid(accent)
-                stars.forEachIndexed { i, p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(if (i == cur) secondary else if (i < cur) accent else Color(0xFF263238), if (i == cur) 17.dp.toPx() else 10.dp.toPx(), c)
-                    if (i == cur) drawCircle(Color.White, 22.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+            }
+
+            UniqueMechanicType.M04_CAPACITOR_HOLD -> {
+                var hold by remember(id) { mutableStateOf(false) }
+                var charge by remember(id) { mutableFloatStateOf(0.2f) }
+                val inGreen = charge in 0.55f..0.85f
+                LaunchedEffect(id, hold, speed) {
+                    while (true) {
+                        delay(30L)
+                        charge = if (hold) (charge + 0.026f).coerceAtMost(1f) else (charge - 0.022f).coerceAtLeast(0f)
+                        if (charge in 0.55f..0.85f) deltaCb(0.036f * speed)
+                    }
+                }
+                Box(canvasMod.pointerInput(id) {
+                    detectTapGestures(onPress = { hold = true; tryAwaitRelease(); hold = false })
+                }.padding(16.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))) {
+                            drawRect(Color(0xFF16223A))
+                            drawRect(Color(0xFF00E676).copy(alpha = 0.35f), Offset(size.width * 0.55f, 0f), Size(size.width * 0.30f, size.height))
+                            drawRect(if (inGreen) Color(0xFF00E676) else accent, Offset.Zero, Size(size.width * charge, size.height))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(if (inGreen) "⚡ УДЕРЖИВАЙТЕ В ЗЕЛЁНОМ ОКНЕ!" else "ЗАЖМИТЕ И УДЕРЖИВАЙТЕ ПАЛЕЦ", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.5.sp)
+                    }
                 }
             }
-        }
 
-        UniqueMechanicType.M07_THERMAL_QUENCH -> {
-            var heat by remember(id) { mutableFloatStateOf(0.15f) }
-            var hold by remember(id) { mutableStateOf(false) }
-            var armed by remember(id) { mutableStateOf(false) }
-            LaunchedEffect(id, hold, speed) {
-                while (true) {
-                    delay(28L)
-                    if (hold) {
-                        heat = (heat + 0.026f).coerceAtMost(1f)
-                        if (heat >= 0.72f) armed = true
-                    } else {
-                        if (armed) {
-                            armed = false
+            UniqueMechanicType.M05_CRYSTAL_SHATTER -> {
+                val crystals = remember(id) {
+                    val r = Random(id.hashCode())
+                    mutableStateListOf<Offset>().apply { repeat(6) { add(Offset(0.16f + r.nextFloat() * 0.68f, 0.22f + r.nextFloat() * 0.56f)) } }
+                }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        val nx = tap.x / size.width.coerceAtLeast(1)
+                        val ny = tap.y / size.height.coerceAtLeast(1)
+                        val idx = crystals.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.17f }
+                        if (idx >= 0) {
+                            crystals.removeAt(idx)
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.36f * speed)
+                            deltaCb(0.18f * speed)
+                            if (crystals.isEmpty()) {
+                                val r = Random(System.nanoTime())
+                                repeat(6) { crystals.add(Offset(0.18f + r.nextFloat() * 0.64f, 0.22f + r.nextFloat() * 0.56f)) }
+                            }
                         }
-                        heat = (heat - 0.038f).coerceAtLeast(0.1f)
+                    }
+                }) {
+                    crystals.forEach { p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        val rad = 17.dp.toPx()
+                        val path = Path().apply {
+                            moveTo(c.x, c.y - rad); lineTo(c.x + rad, c.y); lineTo(c.x, c.y + rad); lineTo(c.x - rad, c.y); close()
+                        }
+                        drawPath(path, accent.copy(alpha = 0.85f))
+                        drawPath(path, Color.White, style = Stroke(2.dp.toPx()))
                     }
                 }
             }
-            Box(boxMod.pointerInput(id) {
-                detectTapGestures(onPress = { hold = true; tryAwaitRelease(); hold = false })
-            }.padding(16.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))) {
-                        drawRect(Color(0xFF16223A))
-                        drawRect(Color(0xFFFF6D00).copy(alpha = 0.35f), Offset(size.width * 0.72f, 0f), Size(size.width * 0.28f, size.height))
-                        drawRect(Brush.horizontalGradient(listOf(Color(0xFF40C4FF), Color(0xFFFF9100), Color(0xFFFFEA00))), Offset.Zero, Size(size.width * heat, size.height))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(if (armed) "❄️ ОТПУСТИТЕ ДЛЯ ЗАКАЛКИ!" else "НАГРЕЙТЕ ДО ОРАНЖЕВОГО И ОТПУСТИТЕ", color = if (armed) Color(0xFFFFEA00) else Color.White, fontWeight = FontWeight.Black, fontSize = 11.5.sp)
-                }
-            }
-        }
 
-        UniqueMechanicType.M08_GRAVITY_WELL_PULL -> {
-            val init = listOf(Offset(0.18f, 0.25f), Offset(0.82f, 0.25f), Offset(0.18f, 0.75f), Offset(0.82f, 0.75f))
-            val items = remember(id) { mutableStateListOf<Offset>().apply { addAll(init) } }
-            var dragIdx by remember(id) { mutableIntStateOf(-1) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures(
-                    onDragStart = { s ->
-                        val nx = s.x / size.width.coerceAtLeast(1); val ny = s.y / size.height.coerceAtLeast(1)
-                        dragIdx = items.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.19f }
-                    },
-                    onDragEnd = { dragIdx = -1 }
-                ) { ch, d ->
-                    ch.consume()
-                    if (dragIdx in items.indices) {
-                        val p = items[dragIdx]
-                        val nx = (p.x + d.x / size.width.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
-                        val ny = (p.y + d.y / size.height.coerceAtLeast(1)).coerceIn(0.12f, 0.88f)
-                        items[dragIdx] = Offset(nx, ny)
-                        if (hypot(nx - 0.5f, ny - 0.5f) < 0.16f) {
-                            items.removeAt(dragIdx); dragIdx = -1
+            UniqueMechanicType.M06_CONSTELLATION_LINK -> {
+                val stars = remember(id) {
+                    (0 until 5).map { i ->
+                        val a = (2.0 * PI * i / 5.0) - PI / 2.0
+                        Offset(0.5f + cos(a).toFloat() * 0.34f, 0.5f + sin(a).toFloat() * 0.32f)
+                    }
+                }
+                var cur by remember(id) { mutableIntStateOf(0) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        val nx = tap.x / size.width.coerceAtLeast(1)
+                        val ny = tap.y / size.height.coerceAtLeast(1)
+                        if (hypot(stars[cur].x - nx, stars[cur].y - ny) < 0.17f) {
+                            cur = (cur + 1) % stars.size
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            deltaCb(0.21f * speed)
+                        }
+                    }
+                }) {
+                    stars.forEachIndexed { i, p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        drawCircle(if (i == cur) secondary else if (i < cur) accent else Color(0xFF263238), if (i == cur) 17.dp.toPx() else 10.dp.toPx(), c)
+                        if (i == cur) drawCircle(Color.White, 22.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+                    }
+                }
+            }
+
+            UniqueMechanicType.M07_THERMAL_QUENCH -> {
+                var heat by remember(id) { mutableFloatStateOf(0.15f) }
+                var hold by remember(id) { mutableStateOf(false) }
+                var armed by remember(id) { mutableStateOf(false) }
+                LaunchedEffect(id, hold, speed) {
+                    while (true) {
+                        delay(28L)
+                        if (hold) {
+                            heat = (heat + 0.026f).coerceAtMost(1f)
+                            if (heat >= 0.72f) armed = true
+                        } else {
+                            if (armed) {
+                                armed = false
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                deltaCb(0.36f * speed)
+                            }
+                            heat = (heat - 0.038f).coerceAtLeast(0.1f)
+                        }
+                    }
+                }
+                Box(canvasMod.pointerInput(id) {
+                    detectTapGestures(onPress = { hold = true; tryAwaitRelease(); hold = false })
+                }.padding(16.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(10.dp))) {
+                            drawRect(Color(0xFF16223A))
+                            drawRect(Color(0xFFFF6D00).copy(alpha = 0.35f), Offset(size.width * 0.72f, 0f), Size(size.width * 0.28f, size.height))
+                            drawRect(Brush.horizontalGradient(listOf(Color(0xFF40C4FF), Color(0xFFFF9100), Color(0xFFFFEA00))), Offset.Zero, Size(size.width * heat, size.height))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(if (armed) "❄️ ОТПУСТИТЕ ДЛЯ ЗАКАЛКИ!" else "НАГРЕЙТЕ ДО ОРАНЖЕВОГО И ОТПУСТИТЕ", color = if (armed) Color(0xFFFFEA00) else Color.White, fontWeight = FontWeight.Black, fontSize = 11.5.sp)
+                    }
+                }
+            }
+
+            UniqueMechanicType.M08_GRAVITY_WELL_PULL -> {
+                val init = listOf(Offset(0.18f, 0.25f), Offset(0.82f, 0.25f), Offset(0.18f, 0.75f), Offset(0.82f, 0.75f))
+                val items = remember(id) { mutableStateListOf<Offset>().apply { addAll(init) } }
+                var dragIdx by remember(id) { mutableIntStateOf(-1) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures(
+                        onDragStart = { s ->
+                            val nx = s.x / size.width.coerceAtLeast(1); val ny = s.y / size.height.coerceAtLeast(1)
+                            dragIdx = items.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.19f }
+                        },
+                        onDragEnd = { dragIdx = -1 }
+                    ) { ch, d ->
+                        ch.consume()
+                        if (dragIdx in items.indices) {
+                            val p = items[dragIdx]
+                            val nx = (p.x + d.x / size.width.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
+                            val ny = (p.y + d.y / size.height.coerceAtLeast(1)).coerceIn(0.12f, 0.88f)
+                            items[dragIdx] = Offset(nx, ny)
+                            if (hypot(nx - 0.5f, ny - 0.5f) < 0.16f) {
+                                items.removeAt(dragIdx); dragIdx = -1
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                deltaCb(0.26f * speed)
+                                if (items.isEmpty()) items.addAll(init)
+                            }
+                        }
+                    }
+                }) {
+                    drawCircle(accent.copy(alpha = 0.25f), 25.dp.toPx(), center)
+                    drawCircle(accent, 25.dp.toPx(), center, style = Stroke(2.5.dp.toPx()))
+                    items.forEach { p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        drawLine(accent.copy(alpha = 0.35f), c, center, 1.5.dp.toPx())
+                        drawCircle(secondary, 14.dp.toPx(), c)
+                    }
+                }
+            }
+
+            UniqueMechanicType.M09_SONIC_BUBBLE_POP -> {
+                val init = listOf(Offset(0.24f, 0.5f), Offset(0.5f, 0.5f), Offset(0.76f, 0.5f))
+                val bubbles = remember(id) { mutableStateListOf<Offset>().apply { addAll(init) } }
+                var active by remember(id) { mutableIntStateOf(-1) }
+                var prog by remember(id) { mutableFloatStateOf(0f) }
+                LaunchedEffect(id, active, speed) {
+                    while (active in bubbles.indices) {
+                        delay(26L)
+                        prog += 0.055f
+                        if (prog >= 1f) {
+                            bubbles.removeAt(active); active = -1; prog = 0f
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.35f * speed)
+                            if (bubbles.isEmpty()) bubbles.addAll(init)
+                        }
+                    }
+                }
+                Canvas(canvasMod.pointerInput(id) {
+                    detectTapGestures(onPress = { tap ->
+                        val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
+                        active = bubbles.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.19f }
+                        prog = 0f; tryAwaitRelease(); active = -1; prog = 0f
+                    })
+                }) {
+                    bubbles.forEachIndexed { idx, p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        val r = 22.dp.toPx() * (if (idx == active) (1f - prog * 0.4f) else 1f)
+                        drawCircle(accent.copy(alpha = 0.35f), r, c)
+                        drawCircle(secondary, r, c, style = Stroke(2.5.dp.toPx()))
+                    }
+                }
+            }
+
+            UniqueMechanicType.M10_WAVE_PHASE_TUNE -> {
+                var phase by remember(id) { mutableFloatStateOf(0.18f) }
+                val matched = abs(phase - 0.65f) < 0.09f
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        phase = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        if (abs(phase - 0.65f) < 0.09f) deltaCb(0.055f * speed)
+                    }
+                }) {
+                    val p1 = Path(); val p2 = Path()
+                    for (i in 0..60) {
+                        val x = size.width * (i / 60f)
+                        val y1 = center.y + sin(i * 0.25f) * size.height * 0.28f
+                        val y2 = center.y + sin(i * (0.12f + phase * 0.20f)) * size.height * 0.28f
+                        if (i == 0) { p1.moveTo(x, y1); p2.moveTo(x, y2) } else { p1.lineTo(x, y1); p2.lineTo(x, y2) }
+                    }
+                    drawPath(p1, Color(0xFF69F0AE).copy(alpha = 0.45f), style = Stroke(8.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(p2, if (matched) Color(0xFF69F0AE) else accent, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+
+            UniqueMechanicType.M11_GYRO_STABILIZER -> {
+                var dot by remember(id) { mutableStateOf(Offset(0.25f, 0.35f)) }
+                val centered = hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        dot = Offset((ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0.1f, 0.9f), (ch.position.y / size.height.coerceAtLeast(1)).coerceIn(0.1f, 0.9f))
+                        if (hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f) deltaCb(0.055f * speed)
+                    }
+                }) {
+                    drawCircle(Color(0xFF69F0AE).copy(alpha = 0.25f), 26.dp.toPx(), center)
+                    drawCircle(Color(0xFF69F0AE), 26.dp.toPx(), center, style = Stroke(2.dp.toPx()))
+                    drawCircle(if (centered) Color(0xFF69F0AE) else secondary, 13.dp.toPx(), Offset(dot.x * size.width, dot.y * size.height))
+                }
+            }
+
+            UniqueMechanicType.M12_GRID_MATRIX_FLIP -> {
+                val cells = remember(id) { mutableStateListOf(true, false, true, false, false, true) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        val col = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        val row = ((tap.y / size.height.coerceAtLeast(1)) * 2).toInt().coerceIn(0, 1)
+                        val idx = row * 3 + col
+                        if (!cells[idx]) {
+                            cells[idx] = true
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            deltaCb(0.22f * speed)
+                            if (cells.all { it }) {
+                                cells.indices.forEach { cells[it] = it % 2 == 0 }
+                            }
+                        }
+                    }
+                }) {
+                    val cw = size.width / 3f; val ch = size.height / 2f
+                    cells.forEachIndexed { idx, active ->
+                        val r = idx / 3; val c = idx % 3
+                        drawRect(
+                            color = if (active) accent.copy(alpha = 0.45f) else Color(0xFF141E36).copy(alpha = 0.85f),
+                            topLeft = Offset(c * cw + 6.dp.toPx(), r * ch + 6.dp.toPx()),
+                            size = Size(cw - 12.dp.toPx(), ch - 12.dp.toPx())
+                        )
+                    }
+                }
+            }
+
+            UniqueMechanicType.M13_PENDULUM_TIMING -> {
+                val pos by rememberInfiniteTransition(label = "pend").animateFloat(
+                    initialValue = 0.12f, targetValue = 0.88f,
+                    animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
+                )
+                val hitZone = abs(pos - 0.5f) < 0.12f
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures {
+                        if (abs(pos - 0.5f) < 0.14f) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.28f * speed)
+                        }
+                    }
+                }) {
+                    drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.38f, 0f), Size(size.width * 0.24f, size.height))
+                    drawCircle(if (hitZone) Color(0xFF69F0AE) else secondary, 18.dp.toPx(), Offset(size.width * pos, center.y))
+                }
+            }
+
+            UniqueMechanicType.M14_BEAM_REFLECTOR -> {
+                var rot by remember(id) { mutableIntStateOf(45) }
+                val ok = rot % 180 == 0
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures {
+                        rot = (rot + 45) % 360
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (rot % 180 == 0) deltaCb(0.35f * speed) else deltaCb(0.08f * speed)
+                    }
+                }) {
+                    drawCircle(Color(0xFF69F0AE), 12.dp.toPx(), Offset(size.width * 0.85f, center.y))
+                    rotate(rot.toFloat()) {
+                        drawLine(if (ok) Color(0xFF69F0AE) else accent, Offset(size.width * 0.15f, center.y), Offset(size.width * 0.85f, center.y), 7.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                }
+            }
+
+            UniqueMechanicType.M15_MICRO_SOLDER_DOTS -> {
+                val dots = remember(id) { listOf(Offset(0.22f, 0.4f), Offset(0.5f, 0.65f), Offset(0.78f, 0.38f)) }
+                var idx by remember(id) { mutableIntStateOf(0) }
+                var holdProg by remember(id) { mutableFloatStateOf(0f) }
+                var pressing by remember(id) { mutableStateOf(false) }
+                LaunchedEffect(id, pressing, speed) {
+                    while (pressing) {
+                        delay(28L)
+                        holdProg += 0.065f
+                        if (holdProg >= 1f) {
+                            holdProg = 0f; idx = (idx + 1) % dots.size
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.34f * speed)
+                        }
+                    }
+                }
+                Canvas(canvasMod.pointerInput(id) {
+                    detectTapGestures(onPress = { tap ->
+                        val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
+                        if (hypot(dots[idx].x - nx, dots[idx].y - ny) < 0.18f) {
+                            pressing = true; tryAwaitRelease(); pressing = false; holdProg = 0f
+                        }
+                    })
+                }) {
+                    dots.forEachIndexed { i, p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        drawCircle(if (i == idx) secondary else accent.copy(alpha = 0.4f), if (i == idx) 18.dp.toPx() else 10.dp.toPx(), c)
+                    }
+                }
+            }
+
+            UniqueMechanicType.M16_MAGNETIC_SLIDER -> {
+                var sliderX by remember(id) { mutableFloatStateOf(0.15f) }
+                val inTarget = sliderX in 0.58f..0.82f
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        sliderX = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
+                        if (sliderX in 0.58f..0.82f) deltaCb(0.055f * speed)
+                    }
+                }) {
+                    drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.58f, center.y - 16.dp.toPx()), Size(size.width * 0.24f, 32.dp.toPx()))
+                    drawLine(Color.White.copy(alpha = 0.3f), Offset(size.width * 0.08f, center.y), Offset(size.width * 0.92f, center.y), 6.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(if (inTarget) Color(0xFF69F0AE) else accent, 16.dp.toPx(), Offset(size.width * sliderX, center.y))
+                }
+            }
+
+            UniqueMechanicType.M17_RADAR_PING_SWEEP -> {
+                var target by remember(id) { mutableStateOf(Offset(0.7f, 0.42f)) }
+                var ping by remember(id) { mutableStateOf<Offset?>(null) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        ping = tap
+                        val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
+                        if (hypot(target.x - nx, target.y - ny) < 0.18f) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.35f * speed)
+                            val r = Random(System.nanoTime())
+                            target = Offset(0.2f + r.nextFloat() * 0.6f, 0.25f + r.nextFloat() * 0.5f)
+                        }
+                    }
+                }) {
+                    drawCircle(accent.copy(alpha = 0.28f), size.minDimension * 0.42f, center, style = Stroke(2.dp.toPx()))
+                    drawCircle(secondary, 13.dp.toPx(), Offset(target.x * size.width, target.y * size.height))
+                    ping?.let { drawCircle(Color.White.copy(alpha = 0.6f), 22.dp.toPx(), it, style = Stroke(2.dp.toPx())) }
+                }
+            }
+
+            UniqueMechanicType.M18_PRESSURE_VALVE_TURN -> {
+                var wheelAngle by remember(id) { mutableFloatStateOf(0f) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, d ->
+                        ch.consume()
+                        val dist = hypot(d.x, d.y)
+                        if (dist > 2f) {
+                            wheelAngle = (wheelAngle + dist * 0.8f) % 360f
+                            deltaCb((dist / 1200f) * speed)
+                        }
+                    }
+                }) {
+                    val r = size.minDimension * 0.36f
+                    drawCircle(accent, r, center, style = Stroke(8.dp.toPx()))
+                    rotate(wheelAngle) {
+                        drawLine(secondary, Offset(center.x - r, center.y), Offset(center.x + r, center.y), 6.dp.toPx())
+                        drawLine(secondary, Offset(center.x, center.y - r), Offset(center.x, center.y + r), 6.dp.toPx())
+                    }
+                }
+            }
+
+            UniqueMechanicType.M19_SHIELD_HEX_PATCH -> {
+                val hexes = remember(id) {
+                    mutableStateListOf(Offset(0.25f, 0.35f), Offset(0.5f, 0.35f), Offset(0.75f, 0.35f), Offset(0.37f, 0.68f), Offset(0.63f, 0.68f))
+                }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        val nx = ch.position.x / size.width.coerceAtLeast(1); val ny = ch.position.y / size.height.coerceAtLeast(1)
+                        val idx = hexes.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.15f }
+                        if (idx >= 0) {
+                            hexes.removeAt(idx)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            deltaCb(0.22f * speed)
+                            if (hexes.isEmpty()) hexes.addAll(listOf(Offset(0.25f, 0.35f), Offset(0.5f, 0.35f), Offset(0.75f, 0.35f), Offset(0.37f, 0.68f), Offset(0.63f, 0.68f)))
+                        }
+                    }
+                }) {
+                    hexes.forEach { p ->
+                        drawCircle(secondary.copy(alpha = 0.78f), 18.dp.toPx(), Offset(p.x * size.width, p.y * size.height))
+                    }
+                }
+            }
+
+            UniqueMechanicType.M20_FREQUENCY_CATCH -> {
+                val fallY by rememberInfiniteTransition(label = "drop").animateFloat(
+                    initialValue = 0.1f, targetValue = 0.92f,
+                    animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "y"
+                )
+                val inCatch = fallY in 0.65f..0.88f
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures {
+                        if (fallY in 0.62f..0.90f) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.28f * speed)
+                        }
+                    }
+                }) {
+                    drawCircle(Color(0xFF69F0AE), 24.dp.toPx(), Offset(center.x, size.height * 0.76f), style = Stroke(3.dp.toPx()))
+                    drawCircle(if (inCatch) Color(0xFF69F0AE) else secondary, 13.dp.toPx(), Offset(center.x, size.height * fallY))
+                }
+            }
+
+            UniqueMechanicType.M21_CRYO_LASER_TRACE -> {
+                val arcPts = remember(id) { (0..5).map { i -> Offset(0.15f + i * 0.14f, 0.72f - sin((i / 5.0) * PI).toFloat() * 0.45f) } }
+                var cur by remember(id) { mutableIntStateOf(0) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        val nx = ch.position.x / size.width.coerceAtLeast(1); val ny = ch.position.y / size.height.coerceAtLeast(1)
+                        if (hypot(arcPts[cur].x - nx, arcPts[cur].y - ny) < 0.15f) {
+                            cur = (cur + 1) % arcPts.size
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            deltaCb(0.18f * speed)
+                        }
+                    }
+                }) {
+                    arcPts.forEachIndexed { i, p ->
+                        val c = Offset(p.x * size.width, p.y * size.height)
+                        drawCircle(if (i == cur) Color.White else if (i < cur) accent else secondary.copy(alpha = 0.5f), if (i == cur) 13.dp.toPx() else 8.dp.toPx(), c)
+                    }
+                }
+            }
+
+            UniqueMechanicType.M22_CORE_COOLANT_PUMP -> {
+                var level by remember(id) { mutableFloatStateOf(0.2f) }
+                LaunchedEffect(id) {
+                    while (true) { delay(50L); level = (level - 0.015f).coerceAtLeast(0.05f) }
+                }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures {
+                        level = (level + 0.18f).coerceAtMost(1f)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        deltaCb(0.15f * speed)
+                    }
+                }) {
+                    val barW = 54.dp.toPx()
+                    drawRect(Color(0xFF152038), Offset(center.x - barW / 2f, 14.dp.toPx()), Size(barW, size.height - 28.dp.toPx()))
+                    val fillH = (size.height - 28.dp.toPx()) * level
+                    drawRect(accent, Offset(center.x - barW / 2f, size.height - 14.dp.toPx() - fillH), Size(barW, fillH))
+                }
+            }
+
+            UniqueMechanicType.M23_POLARITY_MATCH -> {
+                var expectRight by remember(id) { mutableStateOf(true) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, d ->
+                        ch.consume()
+                        if ((expectRight && d.x > 28f) || (!expectRight && d.x < -28f)) {
+                            expectRight = !expectRight
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             deltaCb(0.26f * speed)
-                            if (items.isEmpty()) items.addAll(init)
                         }
                     }
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawCircle(accent.copy(alpha = 0.25f), 25.dp.toPx(), center)
-                drawCircle(accent, 25.dp.toPx(), center, style = Stroke(2.5.dp.toPx()))
-                items.forEach { p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    drawLine(accent.copy(alpha = 0.3f), c, center, 1.5.dp.toPx())
-                    drawCircle(secondary, 14.dp.toPx(), c)
+                }) {
+                    val dir = if (expectRight) 1f else -1f
+                    drawLine(secondary, Offset(center.x - 45.dp.toPx() * dir, center.y), Offset(center.x + 45.dp.toPx() * dir, center.y), 8.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(accent, 14.dp.toPx(), Offset(center.x + 45.dp.toPx() * dir, center.y))
                 }
             }
-        }
 
-        UniqueMechanicType.M09_SONIC_BUBBLE_POP -> {
-            val init = listOf(Offset(0.24f, 0.5f), Offset(0.5f, 0.5f), Offset(0.76f, 0.5f))
-            val bubbles = remember(id) { mutableStateListOf<Offset>().apply { addAll(init) } }
-            var active by remember(id) { mutableIntStateOf(-1) }
-            var prog by remember(id) { mutableFloatStateOf(0f) }
-            LaunchedEffect(id, active, speed) {
-                while (active in bubbles.indices) {
-                    delay(26L)
-                    prog += 0.055f
-                    if (prog >= 1f) {
-                        bubbles.removeAt(active); active = -1; prog = 0f
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.35f * speed)
-                        if (bubbles.isEmpty()) bubbles.addAll(init)
-                    }
-                }
-            }
-            Canvas(boxMod.pointerInput(id) {
-                detectTapGestures(onPress = { tap ->
-                    val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
-                    active = bubbles.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.19f }
-                    prog = 0f; tryAwaitRelease(); active = -1; prog = 0f
-                })
-            }) {
-                drawCyberGrid(accent)
-                bubbles.forEachIndexed { idx, p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    val r = 22.dp.toPx() * (if (idx == active) (1f - prog * 0.4f) else 1f)
-                    drawCircle(accent.copy(alpha = 0.35f), r, c)
-                    drawCircle(secondary, r, c, style = Stroke(2.5.dp.toPx()))
-                }
-            }
-        }
-
-        UniqueMechanicType.M10_WAVE_PHASE_TUNE -> {
-            var phase by remember(id) { mutableFloatStateOf(0.18f) }
-            val matched = abs(phase - 0.65f) < 0.09f
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    phase = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    if (abs(phase - 0.65f) < 0.09f) deltaCb(0.055f * speed)
-                }
-            }) {
-                drawCyberGrid(accent)
-                val p1 = Path(); val p2 = Path()
-                for (i in 0..60) {
-                    val x = size.width * (i / 60f)
-                    val y1 = center.y + sin(i * 0.25f) * size.height * 0.28f
-                    val y2 = center.y + sin(i * (0.12f + phase * 0.20f)) * size.height * 0.28f
-                    if (i == 0) { p1.moveTo(x, y1); p2.moveTo(x, y2) } else { p1.lineTo(x, y1); p2.lineTo(x, y2) }
-                }
-                drawPath(p1, Color(0xFF69F0AE).copy(alpha = 0.45f), style = Stroke(8.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(p2, if (matched) Color(0xFF69F0AE) else accent, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-            }
-        }
-
-        UniqueMechanicType.M11_GYRO_STABILIZER -> {
-            var dot by remember(id) { mutableStateOf(Offset(0.25f, 0.35f)) }
-            val centered = hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    dot = Offset((ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0.1f, 0.9f), (ch.position.y / size.height.coerceAtLeast(1)).coerceIn(0.1f, 0.9f))
-                    if (hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f) deltaCb(0.055f * speed)
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawCircle(Color(0xFF69F0AE).copy(alpha = 0.25f), 26.dp.toPx(), center)
-                drawCircle(Color(0xFF69F0AE), 26.dp.toPx(), center, style = Stroke(2.dp.toPx()))
-                drawCircle(if (centered) Color(0xFF69F0AE) else secondary, 13.dp.toPx(), Offset(dot.x * size.width, dot.y * size.height))
-            }
-        }
-
-        UniqueMechanicType.M12_GRID_MATRIX_FLIP -> {
-            val cells = remember(id) { mutableStateListOf(true, false, true, false, false, true) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures { tap ->
-                    val col = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
-                    val row = ((tap.y / size.height.coerceAtLeast(1)) * 2).toInt().coerceIn(0, 1)
-                    val idx = row * 3 + col
-                    if (!cells[idx]) {
-                        cells[idx] = true
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.22f * speed)
-                        if (cells.all { it }) {
-                            cells.indices.forEach { cells[it] = it % 2 == 0 }
+            UniqueMechanicType.M24_HARMONIC_CHORD -> {
+                val doneBars = remember(id) { mutableStateListOf(false, false, false, false) }
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        val idx = ((tap.x / size.width.coerceAtLeast(1)) * 4).toInt().coerceIn(0, 3)
+                        if (!doneBars[idx]) {
+                            doneBars[idx] = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.26f * speed)
+                            if (doneBars.all { it }) doneBars.indices.forEach { doneBars[it] = false }
                         }
                     }
-                }
-            }) {
-                val cw = size.width / 3f; val ch = size.height / 2f
-                cells.forEachIndexed { idx, active ->
-                    val r = idx / 3; val c = idx % 3
-                    drawRect(
-                        color = if (active) accent.copy(alpha = 0.45f) else Color(0xFF141E36),
-                        topLeft = Offset(c * cw + 6.dp.toPx(), r * ch + 6.dp.toPx()),
-                        size = Size(cw - 12.dp.toPx(), ch - 12.dp.toPx())
-                    )
-                }
-            }
-        }
-
-        UniqueMechanicType.M13_PENDULUM_TIMING -> {
-            val pos by rememberInfiniteTransition(label = "pend").animateFloat(
-                initialValue = 0.12f, targetValue = 0.88f,
-                animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
-            )
-            val hitZone = abs(pos - 0.5f) < 0.12f
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures {
-                    if (abs(pos - 0.5f) < 0.14f) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.28f * speed)
+                }) {
+                    val w = size.width / 4f
+                    doneBars.forEachIndexed { idx, ok ->
+                        drawRect(
+                            color = if (ok) Color(0xFF69F0AE) else accent.copy(alpha = 0.35f),
+                            topLeft = Offset(idx * w + 10.dp.toPx(), 18.dp.toPx()),
+                            size = Size(w - 20.dp.toPx(), size.height - 36.dp.toPx())
+                        )
                     }
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.38f, 0f), Size(size.width * 0.24f, size.height))
-                drawCircle(if (hitZone) Color(0xFF69F0AE) else secondary, 18.dp.toPx(), Offset(size.width * pos, center.y))
-            }
-        }
-
-        UniqueMechanicType.M14_BEAM_REFLECTOR -> {
-            var rot by remember(id) { mutableIntStateOf(45) }
-            val ok = rot % 180 == 0
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures {
-                    rot = (rot + 45) % 360
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (rot % 180 == 0) deltaCb(0.35f * speed) else deltaCb(0.08f * speed)
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawCircle(Color(0xFF69F0AE), 12.dp.toPx(), Offset(size.width * 0.85f, center.y))
-                rotate(rot.toFloat()) {
-                    drawLine(if (ok) Color(0xFF69F0AE) else accent, Offset(size.width * 0.15f, center.y), Offset(size.width * 0.85f, center.y), 7.dp.toPx(), cap = StrokeCap.Round)
-                }
-            }
-        }
-
-        UniqueMechanicType.M15_MICRO_SOLDER_DOTS -> {
-            val dots = remember(id) { listOf(Offset(0.22f, 0.4f), Offset(0.5f, 0.65f), Offset(0.78f, 0.38f)) }
-            var idx by remember(id) { mutableIntStateOf(0) }
-            var holdProg by remember(id) { mutableFloatStateOf(0f) }
-            var pressing by remember(id) { mutableStateOf(false) }
-            LaunchedEffect(id, pressing, speed) {
-                while (pressing) {
-                    delay(28L)
-                    holdProg += 0.065f
-                    if (holdProg >= 1f) {
-                        holdProg = 0f; idx = (idx + 1) % dots.size
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.34f * speed)
-                    }
-                }
-            }
-            Canvas(boxMod.pointerInput(id) {
-                detectTapGestures(onPress = { tap ->
-                    val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
-                    if (hypot(dots[idx].x - nx, dots[idx].y - ny) < 0.18f) {
-                        pressing = true; tryAwaitRelease(); pressing = false; holdProg = 0f
-                    }
-                })
-            }) {
-                drawCyberGrid(accent)
-                dots.forEachIndexed { i, p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(if (i == idx) secondary else accent.copy(alpha = 0.4f), if (i == idx) 18.dp.toPx() else 10.dp.toPx(), c)
-                }
-            }
-        }
-
-        UniqueMechanicType.M16_MAGNETIC_SLIDER -> {
-            var sliderX by remember(id) { mutableFloatStateOf(0.15f) }
-            val inTarget = sliderX in 0.58f..0.82f
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    sliderX = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
-                    if (sliderX in 0.58f..0.82f) deltaCb(0.055f * speed)
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.58f, center.y - 16.dp.toPx()), Size(size.width * 0.24f, 32.dp.toPx()))
-                drawLine(Color.White.copy(alpha = 0.3f), Offset(size.width * 0.08f, center.y), Offset(size.width * 0.92f, center.y), 6.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(if (inTarget) Color(0xFF69F0AE) else accent, 16.dp.toPx(), Offset(size.width * sliderX, center.y))
-            }
-        }
-
-        UniqueMechanicType.M17_RADAR_PING_SWEEP -> {
-            var target by remember(id) { mutableStateOf(Offset(0.7f, 0.42f)) }
-            var ping by remember(id) { mutableStateOf<Offset?>(null) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures { tap ->
-                    ping = tap
-                    val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
-                    if (hypot(target.x - nx, target.y - ny) < 0.18f) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.35f * speed)
-                        val r = Random(System.nanoTime())
-                        target = Offset(0.2f + r.nextFloat() * 0.6f, 0.25f + r.nextFloat() * 0.5f)
-                    }
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawCircle(accent.copy(alpha = 0.25f), size.minDimension * 0.42f, center, style = Stroke(2.dp.toPx()))
-                drawCircle(secondary, 13.dp.toPx(), Offset(target.x * size.width, target.y * size.height))
-                ping?.let { drawCircle(Color.White.copy(alpha = 0.6f), 22.dp.toPx(), it, style = Stroke(2.dp.toPx())) }
-            }
-        }
-
-        UniqueMechanicType.M18_PRESSURE_VALVE_TURN -> {
-            var wheelAngle by remember(id) { mutableFloatStateOf(0f) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, d ->
-                    ch.consume()
-                    val dist = hypot(d.x, d.y)
-                    if (dist > 2f) {
-                        wheelAngle = (wheelAngle + dist * 0.8f) % 360f
-                        deltaCb((dist / 1200f) * speed)
-                    }
-                }
-            }) {
-                drawCyberGrid(accent)
-                val r = size.minDimension * 0.36f
-                drawCircle(accent, r, center, style = Stroke(8.dp.toPx()))
-                rotate(wheelAngle) {
-                    drawLine(secondary, Offset(center.x - r, center.y), Offset(center.x + r, center.y), 6.dp.toPx())
-                    drawLine(secondary, Offset(center.x, center.y - r), Offset(center.x, center.y + r), 6.dp.toPx())
-                }
-            }
-        }
-
-        UniqueMechanicType.M19_SHIELD_HEX_PATCH -> {
-            val hexes = remember(id) {
-                mutableStateListOf(Offset(0.25f, 0.35f), Offset(0.5f, 0.35f), Offset(0.75f, 0.35f), Offset(0.37f, 0.68f), Offset(0.63f, 0.68f))
-            }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    val nx = ch.position.x / size.width.coerceAtLeast(1); val ny = ch.position.y / size.height.coerceAtLeast(1)
-                    val idx = hexes.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.15f }
-                    if (idx >= 0) {
-                        hexes.removeAt(idx)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.22f * speed)
-                        if (hexes.isEmpty()) hexes.addAll(listOf(Offset(0.25f, 0.35f), Offset(0.5f, 0.35f), Offset(0.75f, 0.35f), Offset(0.37f, 0.68f), Offset(0.63f, 0.68f)))
-                    }
-                }
-            }) {
-                drawCyberGrid(accent)
-                hexes.forEach { p ->
-                    drawCircle(secondary.copy(alpha = 0.75f), 18.dp.toPx(), Offset(p.x * size.width, p.y * size.height))
-                }
-            }
-        }
-
-        UniqueMechanicType.M20_FREQUENCY_CATCH -> {
-            val fallY by rememberInfiniteTransition(label = "drop").animateFloat(
-                initialValue = 0.1f, targetValue = 0.92f,
-                animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "y"
-            )
-            val inCatch = fallY in 0.65f..0.88f
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures {
-                    if (fallY in 0.62f..0.90f) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.28f * speed)
-                    }
-                }
-            }) {
-                drawCyberGrid(accent)
-                drawCircle(Color(0xFF69F0AE), 24.dp.toPx(), Offset(center.x, size.height * 0.76f), style = Stroke(3.dp.toPx()))
-                drawCircle(if (inCatch) Color(0xFF69F0AE) else secondary, 13.dp.toPx(), Offset(center.x, size.height * fallY))
-            }
-        }
-
-        UniqueMechanicType.M21_CRYO_LASER_TRACE -> {
-            val arcPts = remember(id) { (0..5).map { i -> Offset(0.15f + i * 0.14f, 0.72f - sin((i / 5.0) * PI).toFloat() * 0.45f) } }
-            var cur by remember(id) { mutableIntStateOf(0) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, _ ->
-                    ch.consume()
-                    val nx = ch.position.x / size.width.coerceAtLeast(1); val ny = ch.position.y / size.height.coerceAtLeast(1)
-                    if (hypot(arcPts[cur].x - nx, arcPts[cur].y - ny) < 0.15f) {
-                        cur = (cur + 1) % arcPts.size
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.18f * speed)
-                    }
-                }
-            }) {
-                drawCyberGrid(accent)
-                arcPts.forEachIndexed { i, p ->
-                    val c = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(if (i == cur) Color.White else if (i < cur) accent else secondary.copy(alpha = 0.5f), if (i == cur) 13.dp.toPx() else 8.dp.toPx(), c)
-                }
-            }
-        }
-
-        UniqueMechanicType.M22_CORE_COOLANT_PUMP -> {
-            var level by remember(id) { mutableFloatStateOf(0.2f) }
-            LaunchedEffect(id) {
-                while (true) { delay(50L); level = (level - 0.015f).coerceAtLeast(0.05f) }
-            }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures {
-                    level = (level + 0.18f).coerceAtMost(1f)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    deltaCb(0.15f * speed)
-                }
-            }) {
-                drawCyberGrid(accent)
-                val barW = 54.dp.toPx()
-                drawRect(Color(0xFF152038), Offset(center.x - barW / 2f, 14.dp.toPx()), Size(barW, size.height - 28.dp.toPx()))
-                val fillH = (size.height - 28.dp.toPx()) * level
-                drawRect(accent, Offset(center.x - barW / 2f, size.height - 14.dp.toPx() - fillH), Size(barW, fillH))
-            }
-        }
-
-        UniqueMechanicType.M23_POLARITY_MATCH -> {
-            var expectRight by remember(id) { mutableStateOf(true) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectDragGestures { ch, d ->
-                    ch.consume()
-                    if ((expectRight && d.x > 28f) || (!expectRight && d.x < -28f)) {
-                        expectRight = !expectRight
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.26f * speed)
-                    }
-                }
-            }) {
-                drawCyberGrid(accent)
-                val dir = if (expectRight) 1f else -1f
-                drawLine(secondary, Offset(center.x - 45.dp.toPx() * dir, center.y), Offset(center.x + 45.dp.toPx() * dir, center.y), 8.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(accent, 14.dp.toPx(), Offset(center.x + 45.dp.toPx() * dir, center.y))
-            }
-        }
-
-        UniqueMechanicType.M24_HARMONIC_CHORD -> {
-            val doneBars = remember(id) { mutableStateListOf(false, false, false, false) }
-            Canvas(boxMod.pointerInput(id, speed) {
-                detectTapGestures { tap ->
-                    val idx = ((tap.x / size.width.coerceAtLeast(1)) * 4).toInt().coerceIn(0, 3)
-                    if (!doneBars[idx]) {
-                        doneBars[idx] = true
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        deltaCb(0.26f * speed)
-                        if (doneBars.all { it }) doneBars.indices.forEach { doneBars[it] = false }
-                    }
-                }
-            }) {
-                val w = size.width / 4f
-                doneBars.forEachIndexed { idx, ok ->
-                    drawRect(
-                        color = if (ok) Color(0xFF69F0AE) else accent.copy(alpha = 0.35f),
-                        topLeft = Offset(idx * w + 10.dp.toPx(), 18.dp.toPx()),
-                        size = Size(w - 20.dp.toPx(), size.height - 36.dp.toPx())
-                    )
                 }
             }
         }
