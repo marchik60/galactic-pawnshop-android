@@ -36,7 +36,7 @@ fun ScavengeExpeditionDialog(
     onClose: () -> Unit
 ) {
     val guardRes = rememberDrawableRes(location.guardDrawable)
-    val bgRes = rememberDrawableRes(location.scrapBgDrawable)
+    val bgRes = rememberDrawableRes(location.junkyardBg)
     var searchCount by remember { mutableIntStateOf(0) }
     var guardAlert by remember { mutableStateOf(false) }
     var logMsg by remember { mutableStateOf("Осмотрите завалы сектора. С каждым поиском риск тревоги выше!") }
@@ -94,7 +94,12 @@ fun ScavengeExpeditionDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                         }
                         Column {
-                            Text("СВАЛКА: ${location.name}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            Text(
+                                text = location.junkyardTitle.ifBlank { "СВАЛКА: ${location.name}" },
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 13.sp
+                            )
                             val riskPct = ((searchCount + 1) * 24).coerceAtMost(85)
                             Text(
                                 text = "Риск обнаружения охраной: $riskPct%",
@@ -176,16 +181,19 @@ fun ScavengeExpeditionDialog(
                                 if (Random.nextInt(100) < risk) {
                                     guardAlert = true
                                 } else {
-                                    val pool = GameCatalog.getArtifactsForLocation(location.id)
+                                    val pool = GameCatalog.allArtifacts.filter { it.locationId == location.id }
+                                        .ifEmpty { GameCatalog.spaceArtifacts }
                                     val art = pool.random()
-                                    val damCount = if (art.rarityTier >= 2 && Random.nextBoolean()) 2 else 1
-                                    val damages = art.possibleDamages.shuffled().take(damCount)
+                                    val hasSecond = art.secondaryDamage != null && Random.nextBoolean()
                                     foundPreview = RepairItemInstance(
                                         uid = UUID.randomUUID().toString(),
                                         artifact = art,
                                         conditionPercent = 28 + Random.nextInt(32),
-                                        remainingDamages = damages,
-                                        isHackRepaired = false
+                                        activeDamage = art.primaryDamage,
+                                        secondaryPending = if (hasSecond) art.secondaryDamage else null,
+                                        usedHackJob = false,
+                                        isCompleted = false,
+                                        source = "Свалка"
                                     )
                                     logMsg = "Обнаружен артефакт! Заберите его или рискните искать дальше."
                                 }
@@ -208,6 +216,7 @@ fun ScavengeExpeditionDialog(
 @Composable
 fun PoliceEncounterDialog(
     reason: PoliceViolationReason,
+    policeDrawable: String = "char_space_police",
     credits: Int,
     crystals: Int,
     hasConfiscatableItems: Boolean,
@@ -216,7 +225,7 @@ fun PoliceEncounterDialog(
     onBribeAd: () -> Unit,
     onSurrender: () -> Unit
 ) {
-    val policeRes = rememberDrawableRes("char_police")
+    val policeRes = rememberDrawableRes(policeDrawable)
     val inf = rememberInfiniteTransition(label = "siren")
     val flash by inf.animateFloat(
         initialValue = 0f,
@@ -313,7 +322,6 @@ fun PoliceEncounterDialog(
 fun SectorsDialog(
     state: GameState,
     onSelectSector: (LocationSpec) -> Unit,
-    onUnlockSector: (LocationSpec) -> Unit,
     onClose: () -> Unit
 ) {
     Dialog(onDismissRequest = onClose) {
@@ -329,7 +337,7 @@ fun SectorsDialog(
                 Text("🌌 КАРТА СЕКТОРОВ ГАЛАКТИКИ", color = Color(0xFF00E5FF), fontWeight = FontWeight.Black, fontSize = 14.sp)
 
                 GameCatalog.locations.forEach { loc ->
-                    val unlocked = loc.id in state.unlockedLocations
+                    val unlocked = !loc.isLocked
                     val isCurrent = loc.id == state.currentLocationId
                     val cardBgRes = rememberDrawableRes(getLocationCardDrawable(loc.id))
 
@@ -388,14 +396,7 @@ fun SectorsDialog(
                                         Text("ЛЕТЕТЬ", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                     }
                                 } else {
-                                    Button(
-                                        onClick = { onUnlockSector(loc) },
-                                        enabled = state.credits >= loc.unlockCredits,
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F)),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("${loc.unlockCredits} Cr", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    }
+                                    Text("СКОРО", color = Color(0xFFFFAB40), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                 }
                             }
                         }
