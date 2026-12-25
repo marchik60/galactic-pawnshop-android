@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +99,12 @@ fun JunkyardTimedMinigameDialog(
         filtered.random()
     }
 
+    val biome = when (location.id) {
+        LocationId.SPACE -> ArenaBiome.SPACE
+        LocationId.SEA -> ArenaBiome.SEA
+        LocationId.WINTER -> ArenaBiome.WINTER
+    }
+
     val bgRes = rememberDrawableRes(location.junkyardBg)
     val guardRes = rememberDrawableRes(location.guardDrawable)
     val lootRes = rememberDrawableRes(targetLoot.drawableName)
@@ -140,12 +145,21 @@ fun JunkyardTimedMinigameDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1020)),
-            border = BorderStroke(2.dp, if (isCaughtByGuard) Color(0xFFFF5252) else scene.accent),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF070D1D)),
+            border = BorderStroke(
+                width = 2.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        if (isCaughtByGuard) Color(0xFFFF5252) else scene.accent,
+                        Color.White.copy(alpha = 0.6f),
+                        if (isCaughtByGuard) Color(0xFFFF5252) else scene.accent
+                    )
+                )
+            ),
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .shadow(24.dp, RoundedCornerShape(24.dp))
+                .shadow(26.dp, RoundedCornerShape(24.dp))
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 if (bgRes != 0) {
@@ -153,7 +167,7 @@ fun JunkyardTimedMinigameDialog(
                         painter = painterResource(bgRes),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        alpha = 0.24f,
+                        alpha = 0.28f,
                         modifier = Modifier.matchParentSize()
                     )
                 }
@@ -164,15 +178,14 @@ fun JunkyardTimedMinigameDialog(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    (if (isCaughtByGuard) Color(0xFFFF1744) else scene.accent).copy(alpha = 0.16f),
-                                    Color(0xFF070C18).copy(alpha = 0.92f)
+                                    (if (isCaughtByGuard) Color(0xFFFF1744) else scene.accent).copy(alpha = 0.18f),
+                                    Color(0xFF060B17).copy(alpha = 0.93f)
                                 )
                             )
                         )
                         .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Шапка с таймером 60 секунд
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -180,10 +193,11 @@ fun JunkyardTimedMinigameDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🛸 ${location.junkyardTitle.uppercase()}",
+                                text = "🛸 ${location.junkyardTitle.uppercase()} // ${scene.sectorTag.uppercase()}",
                                 color = scene.accent,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.7.sp
                             )
                             Text(
                                 text = scene.title,
@@ -197,7 +211,7 @@ fun JunkyardTimedMinigameDialog(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(timerColor.copy(alpha = 0.18f))
+                                .background(timerColor.copy(alpha = 0.2f))
                                 .border(1.5.dp, timerColor, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
@@ -227,7 +241,6 @@ fun JunkyardTimedMinigameDialog(
                     Spacer(Modifier.height(12.dp))
 
                     when {
-                        // ПЕРЕХВАТ ОХРАНОЙ ПРИ ИСТЕЧЕНИИ 60 СЕКУНД
                         isCaughtByGuard -> {
                             if (guardRes != 0) {
                                 Image(
@@ -311,7 +324,6 @@ fun JunkyardTimedMinigameDialog(
                             }
                         }
 
-                        // ДОБЫЧА ПОЛУЧЕНА ВОВРЕМЯ
                         isCompleted -> {
                             if (lootRes != 0) {
                                 Image(
@@ -359,7 +371,6 @@ fun JunkyardTimedMinigameDialog(
                             }
                         }
 
-                        // ИГРОВОЙ ПРОЦЕСС СВАЛКИ
                         else -> {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -367,8 +378,12 @@ fun JunkyardTimedMinigameDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(scene.accent.copy(alpha = 0.14f))
-                                    .border(1.dp, scene.accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(scene.accent.copy(alpha = 0.22f), Color(0xFF0B1426))
+                                        )
+                                    )
+                                    .border(1.dp, scene.accent.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
                                     .padding(10.dp)
                             ) {
                                 Text(scene.mechanic.icon, fontSize = 20.sp)
@@ -410,7 +425,8 @@ fun JunkyardTimedMinigameDialog(
                                 secondary = scene.secondary,
                                 complexity = 5,
                                 speed = scene.speed,
-                                heightDp = 175,
+                                heightDp = 178,
+                                biome = biome,
                                 onProgressDelta = { delta ->
                                     if (!isCompleted && !isCaughtByGuard) {
                                         progress = (progress + delta).coerceIn(0f, 1f)
