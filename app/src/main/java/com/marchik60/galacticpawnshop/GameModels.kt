@@ -2,6 +2,11 @@ package com.marchik60.galacticpawnshop
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 enum class LocationId { SPACE, SEA, WINTER, MAGIC, TIME }
 
@@ -238,6 +243,40 @@ data class GameStatistics(
     var policeVisits: Int = 0,
     var secondsPlayed: Long = 0L
 )
+
+class GameState(
+    credits: Int = 1500,
+    crystals: Int = 15,
+    level: Int = 1,
+    exp: Int = 0,
+    energy: Int = 5,
+    maxEnergy: Int = 5,
+    isVip: Boolean = false,
+    currentLocationId: LocationId = LocationId.SPACE,
+    selectedBg: String = "bg_pawnshop_01",
+    soundEnabled: Boolean = true,
+    animatedBg: Boolean = true
+) {
+    var credits by mutableIntStateOf(credits)
+    var crystals by mutableIntStateOf(crystals)
+    var level by mutableIntStateOf(level)
+    var exp by mutableIntStateOf(exp)
+    var energy by mutableIntStateOf(energy)
+    var maxEnergy by mutableIntStateOf(maxEnergy)
+    var isVip by mutableStateOf(isVip)
+    var currentLocationId by mutableStateOf(currentLocationId)
+    var selectedBg by mutableStateOf(selectedBg)
+    var soundEnabled by mutableStateOf(soundEnabled)
+    var animatedBg by mutableStateOf(animatedBg)
+
+    val inventory = mutableStateListOf<RepairItemInstance>()
+    val listings = mutableStateListOf<ShopListing>()
+    val visitors = mutableStateListOf<HallVisitor>()
+    val ownedTools = mutableStateListOf<OwnedToolState>()
+    val unlockedBgs = mutableStateListOf<String>()
+    val unlockedAvatars = mutableStateListOf<String>()
+    val stats = GameStatistics()
+}
 
 class GamePrefsStorage(context: Context) {
     private val prefs = context.getSharedPreferences("galactic_pawnshop_v7", Context.MODE_PRIVATE)
