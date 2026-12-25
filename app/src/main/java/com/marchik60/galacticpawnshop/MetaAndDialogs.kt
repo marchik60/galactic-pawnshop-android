@@ -33,29 +33,41 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
+import kotlin.math.sin
 
 /**
- * Полноэкранная заставка при запуске игры
+ * Полноэкранная анимированная заставка с локализацией RU / EN
  */
 @Composable
 fun SplashIntroScreen(
+    language: AppLanguage,
+    onChangeLanguage: (AppLanguage) -> Unit,
     onFinished: () -> Unit
 ) {
+    val strings = stringsFor(language)
     var progress by remember { mutableFloatStateOf(0f) }
-    val pulse by rememberInfiniteTransition(label = "splashPulse").animateFloat(
+
+    val inf = rememberInfiniteTransition(label = "splash_anim")
+    val pulse by inf.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.06f,
         animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "scale"
     )
+    val letterWave by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.283f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+        label = "wave"
+    )
 
     LaunchedEffect(Unit) {
-        val steps = 34
+        val steps = 42
         repeat(steps) {
-            delay(42L)
+            delay(48L)
             progress = ((it + 1) / steps.toFloat()).coerceIn(0f, 1f)
         }
-        delay(160L)
+        delay(220L)
         onFinished()
     }
 
@@ -65,12 +77,40 @@ fun SplashIntroScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF040814), Color(0xFF0B1630), Color(0xFF050914))
+                    listOf(Color(0xFF030712), Color(0xFF0B1938), Color(0xFF040814))
                 )
             )
             .clickable { onFinished() }
-            .padding(24.dp)
+            .padding(20.dp)
     ) {
+        // Переключатель языка RU / EN в правом верхнем углу
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .systemBarsPadding()
+                .padding(top = 8.dp)
+        ) {
+            AppLanguage.entries.forEach { lang ->
+                val active = lang == language
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) Color(0xFF00E5FF) else Color(0xFF101C36))
+                        .border(1.dp, Color(0xFF00E5FF), RoundedCornerShape(10.dp))
+                        .clickable { onChangeLanguage(lang) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = lang.code,
+                        color = if (active) Color.Black else Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -79,35 +119,53 @@ fun SplashIntroScreen(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(116.dp)
+                    .size(118.dp)
                     .scale(pulse)
-                    .shadow(24.dp, CircleShape)
+                    .shadow(28.dp, CircleShape, ambientColor = Color(0xFF00E5FF), spotColor = Color(0xFF00E5FF))
                     .clip(CircleShape)
                     .background(
                         Brush.radialGradient(
-                            listOf(Color(0xFF00E5FF).copy(alpha = 0.35f), Color(0xFF0E1A36))
+                            listOf(Color(0xFF00E5FF).copy(alpha = 0.42f), Color(0xFF0E1A36))
                         )
                     )
                     .border(2.5.dp, Color(0xFF00E5FF), CircleShape)
             ) {
-                Text("🛸", fontSize = 52.sp)
+                Text("🛸", fontSize = 54.sp)
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
+
+            val words = strings.gameTitleMain.split(" ")
+            words.forEachIndexed { wIdx, word ->
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    word.forEachIndexed { cIdx, ch ->
+                        val revealThreshold = ((wIdx * 10 + cIdx) / 22f).coerceIn(0f, 0.7f)
+                        val charAlpha = ((progress - revealThreshold) / 0.25f).coerceIn(0f, 1f)
+                        val waveY = sin(letterWave + cIdx * 0.45f + wIdx) * 4f
+                        Text(
+                            text = ch.toString(),
+                            color = if (wIdx == 0) Color.White else Color(0xFF00E5FF),
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.5.sp,
+                            modifier = Modifier
+                                .alpha(charAlpha)
+                                .offset(y = waveY.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "GALACTIC PAWNSHOP",
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.8.sp,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "МАСТЕРСКАЯ РЕДКИХ АРТЕФАКТОВ",
-                color = Color(0xFF00E5FF),
+                text = strings.gameTitleSub,
+                color = Color(0xFFFFD54F),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.4.sp,
                 textAlign = TextAlign.Center
             )
@@ -128,9 +186,9 @@ fun SplashIntroScreen(
 
             Text(
                 text = when {
-                    progress < 0.35f -> "Калибровка плазменного верстака..."
-                    progress < 0.72f -> "Загрузка 72 уникальных реставраций и 15 сцен свалки..."
-                    else -> "Синхронизация бортового терминала..."
+                    progress < 0.35f -> strings.loadingCalibrating
+                    progress < 0.72f -> strings.loadingLoading
+                    else -> strings.loadingSyncing
                 },
                 color = Color(0xFF90A4AE),
                 fontSize = 11.5.sp
@@ -138,18 +196,14 @@ fun SplashIntroScreen(
 
             Spacer(Modifier.height(18.dp))
             Text(
-                text = "Нажмите в любом месте, чтобы пропустить",
-                color = Color.White.copy(alpha = 0.45f),
-                fontSize = 10.sp
+                text = strings.tapToStart,
+                color = Color.White.copy(alpha = 0.55f),
+                fontSize = 10.5.sp
             )
         }
     }
 }
 
-/**
- * Экран конфликта с клиентом по истечении 10 минут на ремонт артефакта:
- * персонаж приходит, грозится позвать полицию либо можно договориться через просмотр рекламы.
- */
 @Composable
 fun ClientDeadlineThreatDialog(
     item: RepairItemInstance,
@@ -162,7 +216,7 @@ fun ClientDeadlineThreatDialog(
     val policeRes = rememberDrawableRes(location.policeDrawable)
 
     Dialog(
-        onDismissRequest = { /* Игрок должен сделать выбор */ },
+        onDismissRequest = { },
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
     ) {
         Card(
@@ -266,25 +320,20 @@ fun ClientDeadlineThreatDialog(
     }
 }
 
-/**
- * Бортовой ноутбук-терминал с вкладками:
- * 0 — Бонусы, VIP и настройки
- * 1 — Кодекс (справочник + коллекция артефактов)
- * 2 — Топ игроков
- * 3 — Статистика
- */
 @Composable
 fun LaptopHubDialog(
     credits: Int,
     crystals: Int,
     level: Int,
     isVip: Boolean,
+    language: AppLanguage,
     soundEnabled: Boolean,
     animatedBgEnabled: Boolean,
     discoveredArtifactIds: Set<String>,
     ownedToolsCount: Int,
     stats: GameStatistics,
     dailyAdsWatched: Int,
+    onToggleLanguage: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleAnimatedBg: () -> Unit,
     onWatchAdForCrystals: () -> Unit,
@@ -293,8 +342,9 @@ fun LaptopHubDialog(
     onRequestReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = stringsFor(language)
     var selectedTab by remember { mutableIntStateOf(0) }
-    var codexSubMode by remember { mutableIntStateOf(0) } // 0 - Справочник, 1 - Коллекция вещей
+    var codexSubMode by remember { mutableIntStateOf(0) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -375,7 +425,6 @@ fun LaptopHubDialog(
                 Spacer(Modifier.height(12.dp))
 
                 when (selectedTab) {
-                    // 0. ТЕРМИНАЛ, РЕКЛАМА, VIP, НАСТРОЙКИ
                     0 -> {
                         Column(
                             modifier = Modifier
@@ -441,6 +490,19 @@ fun LaptopHubDialog(
                             }
 
                             OutlinedButton(
+                                onClick = onToggleLanguage,
+                                border = BorderStroke(1.dp, Color(0xFFFFD54F)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
+                            ) {
+                                Text(
+                                    text = strings.languageSetting,
+                                    color = Color(0xFFFFD54F),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            OutlinedButton(
                                 onClick = onToggleSound,
                                 border = BorderStroke(1.dp, Color(0xFF00E5FF)),
                                 shape = RoundedCornerShape(14.dp),
@@ -479,7 +541,6 @@ fun LaptopHubDialog(
                         }
                     }
 
-                    // 1. КОДЕКС (СПРАВОЧНИК + КОЛЛЕКЦИЯ АРТЕФАКТОВ)
                     1 -> {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
@@ -568,7 +629,6 @@ fun LaptopHubDialog(
                         }
                     }
 
-                    // 2. ТОП ИГРОКОВ
                     2 -> {
                         val entries = remember(level, stats.totalRestored, stats.successfulDeals) {
                             listOf(
@@ -626,7 +686,6 @@ fun LaptopHubDialog(
                         }
                     }
 
-                    // 3. СТАТИСТИКА
                     else -> {
                         val rows = listOf(
                             "🪙 Текущие кредиты" to "$credits 🪙",
@@ -671,9 +730,6 @@ fun LaptopHubDialog(
     }
 }
 
-/**
- * Диалог выбора локации (Космос, Глубины, Зима) и фонов лавки
- */
 @Composable
 fun LocationsAndBgDialog(
     currentLocationId: LocationId,
@@ -776,7 +832,6 @@ fun LocationsAndBgDialog(
                         }
                     }
 
-                    // Выбор фона текущего сектора
                     item {
                         Spacer(Modifier.height(6.dp))
                         Text("🖼️ Фоны сектора «${activeLoc.name}»:", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
@@ -955,9 +1010,6 @@ fun ConfirmResetDialog(
     )
 }
 
-/**
- * Миниатюра артефакта для голографических капсул витрины
- */
 @Composable
 fun ArtifactThumbnail(
     drawableName: String,
