@@ -1,5 +1,6 @@
 package com.marchik60.galacticpawnshop
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,8 +24,189 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 import kotlin.random.Random
+
+data class GameState(
+    val credits: Int = 1500,
+    val crystals: Int = 15,
+    val level: Int = 1,
+    val exp: Int = 0,
+    val energy: Int = 5,
+    val maxEnergy: Int = 5,
+    val isVip: Boolean = false,
+    val currentLocationId: LocationId = LocationId.SPACE,
+    val soundEnabled: Boolean = true,
+    val animatedBg: Boolean = true,
+    val inventory: List<RepairItemInstance> = emptyList(),
+    val listings: List<ShopListing> = emptyList(),
+    val visitors: List<HallVisitor> = emptyList(),
+    val ownedTools: List<OwnedToolState> = emptyList(),
+    val selectedToolByDamage: Map<DamageType, String> = emptyMap(),
+    val lastActiveTimestamp: Long = System.currentTimeMillis()
+)
+
+private object GameStateRepository {
+    private const val PREF_NAME = "galactic_pawnshop_state_v7"
+
+    fun load(context: Context, prefsStorage: GamePrefsStorage): GameState {
+        val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val locId = runCatching {
+            LocationId.valueOf(sp.getString("location_id", LocationId.SPACE.name) ?: LocationId.SPACE.name)
+        }.getOrDefault(LocationId.SPACE)
+
+        val invList = mutableListOf<RepairItemInstance>()
+        runCatching {
+            val arr = JSONArray(sp.getString("inventory_json", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                parseRepairItem(arr.getJSONObject(i))?.let { invList.add(it) }
+            }
+        }
+
+        val shopListings = mutableListOf<ShopListing>()
+        runCatching {
+            val arr = JSONArray(sp.getString("listings_json", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val item = parseRepairItem(obj.getJSONObject("item")) ?: continue
+                shopListings.add(
+                    ShopListing(
+                        uid = obj.optString("uid", UUID.randomUUID().toString()),
+                        item = item,
+                        customTitle = obj.optString("customTitle", item.artifact.name),
+                        askPrice = obj.optInt("askPrice", item.artifact.baseValue)
+                    )
+                )
+            }
+        }
+
+        val toolsList = mutableListOf<OwnedToolState>()
+        runCatching {
+            val arr = JSONArray(sp.getString("tools_json", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val specId = obj.getString("id")
+                val spec = GameCatalog.allTools.firstOrNull { it.id == specId } ?: continue
+                toolsList.add(OwnedToolState(spec = spec, durability = obj.optInt("durability", spec.maxDurability)))
+            }
+        }
+
+        val selectedMap = mutableMapOf<DamageType, String>()
+        runCatching {
+            val obj = JSONObject(sp.getString("selected_tools_json", "{}") ?: "{}")
+            DamageType.entries.forEach { dmg ->
+                if (obj.has(dmg.name)) selectedMap[dmg] = obj.getString(dmg.name)
+            }
+        }
+
+        return GameState(
+            credits = prefsStorage.credits,
+            crystals = prefsStorage.crystals,
+            level = prefsStorage.level,
+            exp = prefsStorage.exp,
+            energy = prefsStorage.energy,
+            maxEnergy = prefsStorage.maxEnergy,
+            isVip = prefsStorage.isVip,
+            currentLocationId = locId,
+            soundEnabled = prefsStorage.soundEnabled,
+            animatedBg = sp.getBoolean("animated_bg", true),
+            inventory = invList,
+            listings = shopListings,
+            visitors = emptyList(),
+            ownedTools = toolsList,
+            selectedToolByDamage = selectedMap,
+            lastActiveTimestamp = sp.getLong("last_active_ts", System.currentTimeMillis())
+        )
+    }
+
+    fun save(context: Context, prefsStorage: GamePrefsStorage, state: GameState) {
+        prefsStorage.credits = state.credits
+        prefsStorage.crystals = state.crystals
+        prefsStorage.level = state.level
+        prefsStorage.exp = state.exp
+        prefsStorage.energy = state.energy
+        prefsStorage.maxEnergy = state.maxEnergy
+        prefsStorage.isVip = state.isVip
+        prefsStorage.soundEnabled = state.soundEnabled
+
+        val invArr = JSONArray()
+        state.inventory.forEach { invArr.put(serializeRepairItem(it)) }
+
+        val listArr = JSONArray()
+        state.listings.forEach { l ->
+            listArr.put(
+                JSONObject().apply {
+                    put("uid", l.uid)
+                    put("item", serializeRepairItem(l.item))
+                    put("customTitle", l.customTitle)
+                    put("askPrice", l.askPrice)
+                }
+            )
+        }
+
+        val toolsArr = JSONArray()
+        state.ownedTools.forEach { t ->
+            toolsArr.put(
+                JSONObject().apply {
+                    put("id", t.spec.id)
+                    put("durability", t.durability)
+                }
+            )
+        }
+
+        val selObj = JSONObject()
+        state.selectedToolByDamage.forEach { (k, v) -> selObj.put(k.name, v) }
+
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putString("location_id", state.currentLocationId.name)
+            .putBoolean("animated_bg", state.animatedBg)
+            .putString("inventory_json", invArr.toString())
+            .putString("listings_json", listArr.toString())
+            .putString("tools_json", toolsArr.toString())
+            .putString("selected_tools_json", selObj.toString())
+            .putLong("last_active_ts", state.lastActiveTimestamp)
+            .apply()
+    }
+
+    fun reset(context: Context, prefsStorage: GamePrefsStorage): GameState {
+        val fresh = GameState()
+        save(context, prefsStorage, fresh)
+        return fresh
+    }
+
+    private fun serializeRepairItem(item: RepairItemInstance): JSONObject = JSONObject().apply {
+        put("uid", item.uid)
+        put("artifactId", item.artifact.id)
+        put("conditionPercent", item.conditionPercent)
+        put("activeDamage", item.activeDamage.name)
+        put("secondaryPending", item.secondaryPending?.name ?: "")
+        put("usedHackJob", item.usedHackJob)
+        put("isCompleted", item.isCompleted)
+        put("source", item.source)
+    }
+
+    private fun parseRepairItem(obj: JSONObject): RepairItemInstance? {
+        val artId = obj.optString("artifactId")
+        val art = GameCatalog.allArtifacts.firstOrNull { it.id == artId } ?: return null
+        val activeDmg = runCatching {
+            DamageType.valueOf(obj.optString("activeDamage", art.primaryDamage.name))
+        }.getOrDefault(art.primaryDamage)
+        val secStr = obj.optString("secondaryPending", "")
+        val secDmg = if (secStr.isBlank()) null else runCatching { DamageType.valueOf(secStr) }.getOrNull()
+        return RepairItemInstance(
+            uid = obj.optString("uid", UUID.randomUUID().toString()),
+            artifact = art,
+            conditionPercent = obj.optInt("conditionPercent", 40),
+            activeDamage = activeDmg,
+            secondaryPending = secDmg,
+            usedHackJob = obj.optBoolean("usedHackJob", false),
+            isCompleted = obj.optBoolean("isCompleted", false),
+            source = obj.optString("source", "Клиент")
+        )
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +230,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun GalacticPawnshopApp() {
     val context = LocalContext.current
-    val storage = remember { GamePrefsStorage(context) }
+    val prefsStorage = remember { GamePrefsStorage(context) }
     val dailyManager = remember { DailyRewardManager(context) }
     val soundHelper = remember { SoundFeedbackHelper() }
 
@@ -56,13 +238,13 @@ fun GalacticPawnshopApp() {
         onDispose { soundHelper.release() }
     }
 
-    var state by remember { mutableStateOf(storage.load()) }
+    var state by remember { mutableStateOf(GameStateRepository.load(context, prefsStorage)) }
     var dailyState by remember { mutableStateOf(dailyManager.getState()) }
 
     fun updateState(transform: (GameState) -> GameState) {
         val next = transform(state)
         state = next
-        storage.save(next)
+        GameStateRepository.save(context, prefsStorage, next)
     }
 
     var showSplash by remember { mutableStateOf(true) }
@@ -111,56 +293,56 @@ fun GalacticPawnshopApp() {
     }
 
     fun createRandomVisitor(currentState: GameState): HallVisitor {
-        val location = GameCatalog.getLocation(currentState.currentLocationId)
-        val pool = GameCatalog.getArtifactsForLocation(currentState.currentLocationId)
+        val pool = GameCatalog.allArtifacts
+            .filter { it.locationId == currentState.currentLocationId && !it.junkyardOnly }
+            .ifEmpty { GameCatalog.spaceArtifacts.filter { !it.junkyardOnly } }
         val art = pool.random()
+        val clients = GameCatalog.allClients
+            .filter { it.locationId == currentState.currentLocationId }
+            .ifEmpty { GameCatalog.spaceClients }
+        val client = clients.random()
         val isSeller = currentState.listings.isEmpty() || Random.nextFloat() < 0.72f
-        val mood = VisitorMood.entries.random()
-        val charName = location.visitorDrawables.randomOrNull() ?: "visitor_space_1"
 
         return if (isSeller) {
-            val damCount = if (art.rarityTier >= 2 && Random.nextBoolean()) 2 else 1
-            val damages = art.possibleDamages.shuffled().take(damCount)
+            val hasSecond = art.secondaryDamage != null && Random.nextBoolean()
             val startCond = (32 + Random.nextInt(38)).coerceIn(25, 75)
             val instance = RepairItemInstance(
                 uid = UUID.randomUUID().toString(),
                 artifact = art,
                 conditionPercent = startCond,
-                remainingDamages = damages,
-                isHackRepaired = false
+                activeDamage = art.primaryDamage,
+                secondaryPending = if (hasSecond) art.secondaryDamage else null,
+                usedHackJob = false,
+                isCompleted = false,
+                source = client.name
             )
             val baseAsk = (art.baseValue * (0.34f + Random.nextFloat() * 0.22f)).toInt().coerceAtLeast(25)
             HallVisitor(
-                id = UUID.randomUUID().toString(),
-                name = GameCatalog.randomVisitorName(currentState.currentLocationId),
-                drawableName = charName,
-                isSeller = true,
-                mood = mood,
-                patienceSeconds = if (currentState.isVip) 75 else 55,
-                maxPatience = if (currentState.isVip) 75 else 55,
-                offerItem = instance,
-                offerPrice = baseAsk
+                uid = UUID.randomUUID().toString(),
+                type = VisitorType.REPAIR_ORDER,
+                client = client,
+                repairItem = instance,
+                minBudget = (baseAsk * 0.85f).toInt().coerceAtLeast(20),
+                maxBudget = (baseAsk * 1.15f).toInt().coerceAtLeast(30)
             )
         } else {
             val targetListing = currentState.listings.random()
-            val mult = when (mood) {
-                VisitorMood.GENEROUS -> 1.15f
-                VisitorMood.FRIENDLY -> 1.05f
-                VisitorMood.NEUTRAL -> 0.96f
-                VisitorMood.IMPATIENT -> 0.88f
-                VisitorMood.STRICT -> 0.82f
+            val mult = when (client.trait) {
+                "Щедрый" -> 1.15f
+                "Честный" -> 1.05f
+                "Обычный" -> 0.96f
+                "Скупой" -> 0.88f
+                "Подозрительный" -> 0.84f
+                else -> 0.96f
             }
             val bid = (targetListing.askPrice * mult).toInt().coerceAtLeast(20)
             HallVisitor(
-                id = UUID.randomUUID().toString(),
-                name = GameCatalog.randomVisitorName(currentState.currentLocationId),
-                drawableName = charName,
-                isSeller = false,
-                mood = mood,
-                patienceSeconds = if (currentState.isVip) 75 else 55,
-                maxPatience = if (currentState.isVip) 75 else 55,
-                wantedListingUid = targetListing.item.uid,
-                offerPrice = bid
+                uid = UUID.randomUUID().toString(),
+                type = VisitorType.SHOP_BUYER,
+                client = client,
+                targetListingUid = targetListing.uid,
+                targetItemName = targetListing.customTitle,
+                buyerOfferPrice = bid
             )
         }
     }
@@ -179,7 +361,7 @@ fun GalacticPawnshopApp() {
         }
     }
 
-    // Главный 1-секундный тик игры (энергия, терпение клиентов, спавн гостей, витрина)
+    // Главный 1-секундный тик игры (энергия, спавн гостей, витрина)
     LaunchedEffect(showSplash) {
         if (showSplash) return@LaunchedEffect
         var secCounter = 0
@@ -190,24 +372,18 @@ fun GalacticPawnshopApp() {
             var hackPoliceNotice = false
 
             updateState { cur ->
-                // 1. Восстановление энергии
                 val newEnergy = if (secCounter % 4 == 0 && cur.energy < cur.maxEnergy) {
                     (cur.energy + 1).coerceAtMost(cur.maxEnergy)
                 } else cur.energy
 
-                // 2. Таймер терпения клиентов
-                val updatedVisitors = cur.visitors.mapNotNull { v ->
-                    val nextPatience = v.patienceSeconds - 1
-                    if (nextPatience <= 0) null else v.copy(patienceSeconds = nextPatience)
-                }.toMutableList()
-
-                // 3. Спавн нового посетителя
+                val updatedVisitors = cur.visitors.toMutableList()
                 val maxVis = EconomyBalance.getMaxVisitors(cur.isVip)
-                if (updatedVisitors.size < maxVis && (updatedVisitors.isEmpty() || secCounter % 7 == 0)) {
+                if (updatedVisitors.size < maxVis && (updatedVisitors.isEmpty() || secCounter % 8 == 0)) {
                     updatedVisitors.add(createRandomVisitor(cur))
+                } else if (updatedVisitors.isNotEmpty() && secCounter % 45 == 0) {
+                    updatedVisitors.removeAt(0)
                 }
 
-                // 4. Пассивная продажа с витрины каждые 14 сек
                 var newCredits = cur.credits
                 val updatedListings = cur.listings.toMutableList()
                 if (secCounter % 14 == 0 && updatedListings.isNotEmpty()) {
@@ -224,8 +400,8 @@ fun GalacticPawnshopApp() {
                     if (Random.nextFloat() < buyChance) {
                         updatedListings.removeAt(soldIdx)
                         newCredits += sold.askPrice
-                        autoSoldNotice = sold.item.artifact.name to sold.askPrice
-                        if (sold.item.isHackRepaired && Random.nextFloat() < 0.35f) {
+                        autoSoldNotice = sold.customTitle to sold.askPrice
+                        if (sold.item.usedHackJob && Random.nextFloat() < 0.35f) {
                             hackPoliceNotice = true
                         }
                     }
@@ -252,10 +428,10 @@ fun GalacticPawnshopApp() {
     }
 
     // Авто-всплытие карточки при входе первого/нового клиента
-    LaunchedEffect(state.visitors.firstOrNull()?.id, activeTab, showSplash) {
+    LaunchedEffect(state.visitors.firstOrNull()?.uid, activeTab, showSplash) {
         val first = state.visitors.firstOrNull()
-        if (!showSplash && activeTab == MainTab.SHOP && first != null && first.id != lastSpottedVisitorId && activePopupVisitor == null) {
-            lastSpottedVisitorId = first.id
+        if (!showSplash && activeTab == MainTab.SHOP && first != null && first.uid != lastSpottedVisitorId && activePopupVisitor == null) {
+            lastSpottedVisitorId = first.uid
             activePopupVisitor = first
         }
     }
@@ -274,7 +450,8 @@ fun GalacticPawnshopApp() {
         return
     }
 
-    val currentLocation = GameCatalog.getLocation(state.currentLocationId)
+    val currentLocation = GameCatalog.locations.firstOrNull { it.id == state.currentLocationId }
+        ?: GameCatalog.locations.first()
     val maxSlots = EconomyBalance.getMaxWarehouseSlots(state.isVip)
     val maxListings = EconomyBalance.getMaxShopListings(state.isVip)
     val brokenToolsCount = state.ownedTools.count { !it.spec.isInfinite && it.durability <= 0 }
@@ -282,8 +459,9 @@ fun GalacticPawnshopApp() {
 
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedSectorBackground(
-            bgName = currentLocation.shopBgDrawable,
-            locationId = state.currentLocationId
+            bgName = currentLocation.regularBgs.firstOrNull() ?: getLocationCardDrawable(state.currentLocationId),
+            locationId = state.currentLocationId,
+            isAnimatedBg = state.animatedBg
         )
 
         Column(
@@ -310,7 +488,8 @@ fun GalacticPawnshopApp() {
                             maxSlots = maxSlots,
                             maxListings = maxListings,
                             onVisitorDeal = { visitor, finalPrice ->
-                                if (visitor.isSeller && visitor.offerItem != null) {
+                                val isSeller = visitor.type == VisitorType.REPAIR_ORDER
+                                if (isSeller && visitor.repairItem != null) {
                                     if (state.credits < finalPrice) {
                                         triggerFloating("Недостаточно кредитов!", Color(0xFFFF5252))
                                     } else if (state.inventory.size >= maxSlots) {
@@ -322,16 +501,16 @@ fun GalacticPawnshopApp() {
                                             addExp(
                                                 cur.copy(
                                                     credits = cur.credits - finalPrice,
-                                                    inventory = cur.inventory + visitor.offerItem,
-                                                    visitors = cur.visitors.filterNot { it.id == visitor.id }
+                                                    inventory = cur.inventory + visitor.repairItem,
+                                                    visitors = cur.visitors.filterNot { it.uid == visitor.uid }
                                                 ),
                                                 gain = 18
                                             )
                                         }
                                         activePopupVisitor = null
                                     }
-                                } else if (!visitor.isSeller && visitor.wantedListingUid != null) {
-                                    val listing = state.listings.firstOrNull { it.item.uid == visitor.wantedListingUid }
+                                } else if (!isSeller && visitor.targetListingUid != null) {
+                                    val listing = state.listings.firstOrNull { it.uid == visitor.targetListingUid }
                                     if (listing != null) {
                                         soundHelper.playCoin(state.soundEnabled)
                                         triggerFloating("Продано: +$finalPrice Cr", Color(0xFFFFD54F), isGold = true)
@@ -339,14 +518,14 @@ fun GalacticPawnshopApp() {
                                             addExp(
                                                 cur.copy(
                                                     credits = cur.credits + finalPrice,
-                                                    listings = cur.listings.filterNot { it.item.uid == listing.item.uid },
-                                                    visitors = cur.visitors.filterNot { it.id == visitor.id }
+                                                    listings = cur.listings.filterNot { it.uid == listing.uid },
+                                                    visitors = cur.visitors.filterNot { it.uid == visitor.uid }
                                                 ),
                                                 gain = 28
                                             )
                                         }
                                         activePopupVisitor = null
-                                        if (listing.item.isHackRepaired && Random.nextFloat() < 0.45f) {
+                                        if (listing.item.usedHackJob && Random.nextFloat() < 0.45f) {
                                             soundHelper.playAlarm(state.soundEnabled)
                                             policeReason = PoliceViolationReason.HACK_JOB_REPORT
                                         }
@@ -355,7 +534,7 @@ fun GalacticPawnshopApp() {
                             },
                             onVisitorLeave = { visitor, angry ->
                                 updateState { cur ->
-                                    cur.copy(visitors = cur.visitors.filterNot { it.id == visitor.id })
+                                    cur.copy(visitors = cur.visitors.filterNot { it.uid == visitor.uid })
                                 }
                                 activePopupVisitor = null
                                 if (angry && Random.nextFloat() < 0.35f) {
@@ -369,7 +548,7 @@ fun GalacticPawnshopApp() {
                                 } else {
                                     updateState { cur ->
                                         cur.copy(
-                                            listings = cur.listings.filterNot { it.item.uid == listing.item.uid },
+                                            listings = cur.listings.filterNot { it.uid == listing.uid },
                                             inventory = cur.inventory + listing.item
                                         )
                                     }
@@ -427,7 +606,7 @@ fun GalacticPawnshopApp() {
                             ?: state.inventory.firstOrNull()
                         val reqDamage = selectedItem?.activeDamage ?: DamageType.DUST
                         val currentToolId = state.selectedToolByDamage[reqDamage]
-                            ?: GameCatalog.getHackTool(reqDamage).id
+                            ?: GameCatalog.getHackToolFor(reqDamage, state.currentLocationId).id
 
                         WorkshopTab(
                             state = state,
@@ -444,7 +623,8 @@ fun GalacticPawnshopApp() {
                             onProgressStep = { itemUid, speedMult ->
                                 val item = state.inventory.firstOrNull { it.uid == itemUid } ?: return@WorkshopTab
                                 val dmg = item.activeDamage
-                                val chosenId = state.selectedToolByDamage[dmg] ?: GameCatalog.getHackTool(dmg).id
+                                val chosenId = state.selectedToolByDamage[dmg]
+                                    ?: GameCatalog.getHackToolFor(dmg, state.currentLocationId).id
                                 val isHack = chosenId.startsWith("hack_")
 
                                 updateState { cur ->
@@ -458,7 +638,7 @@ fun GalacticPawnshopApp() {
                                         if (inv.uid == itemUid && !inv.isCompleted) {
                                             inv.copy(
                                                 conditionPercent = (inv.conditionPercent + deltaCond).coerceAtMost(99),
-                                                isHackRepaired = inv.isHackRepaired || isHack
+                                                usedHackJob = inv.usedHackJob || isHack
                                             )
                                         } else inv
                                     }
@@ -468,10 +648,11 @@ fun GalacticPawnshopApp() {
                             onStageComplete = { itemUid ->
                                 val item = state.inventory.firstOrNull { it.uid == itemUid } ?: return@WorkshopTab
                                 val dmg = item.activeDamage
-                                val chosenId = state.selectedToolByDamage[dmg] ?: GameCatalog.getHackTool(dmg).id
+                                val chosenId = state.selectedToolByDamage[dmg]
+                                    ?: GameCatalog.getHackToolFor(dmg, state.currentLocationId).id
                                 val isHack = chosenId.startsWith("hack_")
-                                val remainingAfter = item.remainingDamages.drop(1)
-                                val allDone = remainingAfter.isEmpty()
+                                val nextStageDamage = item.secondaryPending
+                                val allDone = nextStageDamage == null
 
                                 soundHelper.playSuccess(state.soundEnabled)
                                 revisionKey++
@@ -487,8 +668,10 @@ fun GalacticPawnshopApp() {
                                         if (inv.uid == itemUid) {
                                             inv.copy(
                                                 conditionPercent = if (allDone) 100 else (inv.conditionPercent + 15).coerceAtMost(95),
-                                                remainingDamages = remainingAfter,
-                                                isHackRepaired = inv.isHackRepaired || isHack
+                                                activeDamage = nextStageDamage ?: inv.activeDamage,
+                                                secondaryPending = null,
+                                                usedHackJob = inv.usedHackJob || isHack,
+                                                isCompleted = allDone
                                             )
                                         } else inv
                                     }
@@ -507,8 +690,8 @@ fun GalacticPawnshopApp() {
                                 val alreadyOwned = state.ownedTools.any { it.spec.id == spec.id }
                                 if (alreadyOwned) return@ToolsCatalogTab
 
-                                val canAfford = if (spec.crystalPrice > 0) state.crystals >= spec.crystalPrice
-                                else state.credits >= spec.creditPrice
+                                val canAfford = if (spec.costCrystals > 0) state.crystals >= spec.costCrystals
+                                else state.credits >= spec.costCredits
 
                                 if (!canAfford) {
                                     triggerFloating("Недостаточно средств!", Color(0xFFFF5252))
@@ -520,8 +703,8 @@ fun GalacticPawnshopApp() {
                                 updateState { cur ->
                                     val newOwned = OwnedToolState(spec = spec, durability = spec.maxDurability)
                                     cur.copy(
-                                        credits = if (spec.crystalPrice == 0) cur.credits - spec.creditPrice else cur.credits,
-                                        crystals = if (spec.crystalPrice > 0) cur.crystals - spec.crystalPrice else cur.crystals,
+                                        credits = if (spec.costCrystals == 0) cur.credits - spec.costCredits else cur.credits,
+                                        crystals = if (spec.costCrystals > 0) cur.crystals - spec.costCrystals else cur.crystals,
                                         ownedTools = cur.ownedTools + newOwned,
                                         selectedToolByDamage = cur.selectedToolByDamage + (spec.damageType to spec.id)
                                     )
@@ -546,13 +729,14 @@ fun GalacticPawnshopApp() {
 
         // Всплывающая карточка гостя
         activePopupVisitor?.let { vis ->
-            val currentVis = state.visitors.firstOrNull { it.id == vis.id }
+            val currentVis = state.visitors.firstOrNull { it.uid == vis.uid }
             if (currentVis != null) {
                 IncomingVisitorPopupDialog(
                     visitor = currentVis,
                     isVip = state.isVip,
                     onDeal = { price ->
-                        if (currentVis.isSeller && currentVis.offerItem != null) {
+                        val isSeller = currentVis.type == VisitorType.REPAIR_ORDER
+                        if (isSeller && currentVis.repairItem != null) {
                             if (state.credits < price) {
                                 triggerFloating("Недостаточно кредитов!", Color(0xFFFF5252))
                             } else if (state.inventory.size >= maxSlots) {
@@ -564,16 +748,16 @@ fun GalacticPawnshopApp() {
                                     addExp(
                                         cur.copy(
                                             credits = cur.credits - price,
-                                            inventory = cur.inventory + currentVis.offerItem,
-                                            visitors = cur.visitors.filterNot { it.id == currentVis.id }
+                                            inventory = cur.inventory + currentVis.repairItem,
+                                            visitors = cur.visitors.filterNot { it.uid == currentVis.uid }
                                         ),
                                         18
                                     )
                                 }
                                 activePopupVisitor = null
                             }
-                        } else if (!currentVis.isSeller && currentVis.wantedListingUid != null) {
-                            val listing = state.listings.firstOrNull { it.item.uid == currentVis.wantedListingUid }
+                        } else if (!isSeller && currentVis.targetListingUid != null) {
+                            val listing = state.listings.firstOrNull { it.uid == currentVis.targetListingUid }
                             if (listing != null) {
                                 soundHelper.playCoin(state.soundEnabled)
                                 triggerFloating("Продано: +$price Cr", Color(0xFFFFD54F), isGold = true)
@@ -581,8 +765,8 @@ fun GalacticPawnshopApp() {
                                     addExp(
                                         cur.copy(
                                             credits = cur.credits + price,
-                                            listings = cur.listings.filterNot { it.item.uid == listing.item.uid },
-                                            visitors = cur.visitors.filterNot { it.id == currentVis.id }
+                                            listings = cur.listings.filterNot { it.uid == listing.uid },
+                                            visitors = cur.visitors.filterNot { it.uid == currentVis.uid }
                                         ),
                                         28
                                     )
@@ -593,7 +777,7 @@ fun GalacticPawnshopApp() {
                     },
                     onReject = { angry ->
                         updateState { cur ->
-                            cur.copy(visitors = cur.visitors.filterNot { it.id == currentVis.id })
+                            cur.copy(visitors = cur.visitors.filterNot { it.uid == currentVis.uid })
                         }
                         activePopupVisitor = null
                         if (angry && Random.nextFloat() < 0.35f) {
@@ -628,7 +812,7 @@ fun GalacticPawnshopApp() {
                 onDiscardTool = {
                     updateState { cur ->
                         val nextTools = cur.ownedTools.filterNot { it.spec.id == brokenTool.spec.id }
-                        val hackId = GameCatalog.getHackTool(brokenTool.spec.damageType).id
+                        val hackId = GameCatalog.getHackToolFor(brokenTool.spec.damageType, state.currentLocationId).id
                         cur.copy(
                             ownedTools = nextTools,
                             selectedToolByDamage = cur.selectedToolByDamage + (brokenTool.spec.damageType to hackId)
@@ -648,7 +832,12 @@ fun GalacticPawnshopApp() {
                     updateState { cur ->
                         cur.copy(
                             inventory = cur.inventory.filterNot { it.uid == item.uid },
-                            listings = cur.listings + MarketListing(item = item, askPrice = askPrice)
+                            listings = cur.listings + ShopListing(
+                                uid = UUID.randomUUID().toString(),
+                                item = item,
+                                customTitle = item.artifact.name,
+                                askPrice = askPrice
+                            )
                         )
                     }
                     listingCandidate = null
@@ -695,6 +884,7 @@ fun GalacticPawnshopApp() {
         policeReason?.let { reason ->
             PoliceEncounterDialog(
                 reason = reason,
+                policeDrawable = currentLocation.policeDrawable,
                 credits = state.credits,
                 crystals = state.crystals,
                 hasConfiscatableItems = state.inventory.isNotEmpty() || state.listings.isNotEmpty(),
@@ -744,19 +934,6 @@ fun GalacticPawnshopApp() {
                         flightTargetSector = targetLoc
                     } else {
                         showSectors = false
-                    }
-                },
-                onUnlockSector = { targetLoc ->
-                    if (state.credits >= targetLoc.unlockCredits) {
-                        soundHelper.playSuccess(state.soundEnabled)
-                        updateState { cur ->
-                            cur.copy(
-                                credits = cur.credits - targetLoc.unlockCredits,
-                                unlockedLocations = cur.unlockedLocations + targetLoc.id
-                            )
-                        }
-                        showSectors = false
-                        flightTargetSector = targetLoc
                     }
                 },
                 onClose = { showSectors = false }
@@ -821,7 +998,7 @@ fun GalacticPawnshopApp() {
                 onToggleSound = { updateState { it.copy(soundEnabled = !it.soundEnabled) } },
                 onToggleBg = { updateState { it.copy(animatedBg = !it.animatedBg) } },
                 onReset = {
-                    val fresh = storage.reset()
+                    val fresh = GameStateRepository.reset(context, prefsStorage)
                     state = fresh
                     showSettings = false
                     triggerFloating("Прогресс сброшен", Color(0xFFFF5252))
