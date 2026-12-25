@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,8 +47,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug
 
-      - name: Upload APK
+      - name: Rename APK
+        run: |
+          APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          cp "$APK_FILE" "BaraholkaGalaktiki-v1.0.${{ github.run_number }}.apk"
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BaraholkaGalaktiki-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: BaraholkaGalaktiki-v1.0.${{ github.run_number }}.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Барахолка Галактики v1.0.${{ github.run_number }}
+          body: |
+            Автоматическая сборка #${{ github.run_number }}
+            Коммит: ${{ github.sha }}
+          files: BaraholkaGalaktiki-v1.0.${{ github.run_number }}.apk
