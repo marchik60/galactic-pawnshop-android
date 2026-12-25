@@ -268,6 +268,9 @@ fun ArtifactMinigameStage(
         LocationId.SPACE -> ArenaBiome.SPACE
         LocationId.SEA -> ArenaBiome.SEA
         LocationId.WINTER -> ArenaBiome.WINTER
+        LocationId.MAGIC -> ArenaBiome.SPACE
+        LocationId.TIME -> ArenaBiome.WINTER
+        else -> ArenaBiome.SPACE
     }
 
     LaunchedEffect(spec.id) {
