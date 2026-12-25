@@ -222,7 +222,8 @@ data class RepairItemInstance(
     val source: String = "Клиент",
     val clientName: String = "Посетитель",
     val clientDrawable: String = "char_mechanic",
-    var deadlineRemainingSec: Int = 600 // 10 минут на ремонт артефакта
+    var deadlineRemainingSec: Int = 600,
+    val agreedPayout: Int = 0
 )
 
 data class ShopListing(
@@ -285,6 +286,12 @@ data class CodexCategory(
 
 class GamePrefsStorage(context: Context) {
     private val prefs = context.getSharedPreferences("galactic_pawnshop_v7", Context.MODE_PRIVATE)
+
+    var language: AppLanguage
+        get() = runCatching {
+            AppLanguage.valueOf(prefs.getString("app_lang", AppLanguage.RU.name) ?: AppLanguage.RU.name)
+        }.getOrDefault(AppLanguage.RU)
+        set(v) = prefs.edit().putString("app_lang", v.name).apply()
 
     var credits: Int
         get() = prefs.getInt("credits", 1500)
@@ -471,6 +478,7 @@ class GamePrefsStorage(context: Context) {
         put("clientName", item.clientName)
         put("clientDrawable", item.clientDrawable)
         put("deadlineSec", item.deadlineRemainingSec)
+        put("agreedPayout", item.agreedPayout)
     }
 
     private fun deserializeRepairItem(o: JSONObject): RepairItemInstance? {
@@ -489,7 +497,8 @@ class GamePrefsStorage(context: Context) {
             source = o.optString("source", "Клиент"),
             clientName = o.optString("clientName", "Посетитель"),
             clientDrawable = o.optString("clientDrawable", "char_mechanic"),
-            deadlineRemainingSec = o.optInt("deadlineSec", 600)
+            deadlineRemainingSec = o.optInt("deadlineSec", 600),
+            agreedPayout = o.optInt("agreedPayout", 0)
         )
     }
 }
