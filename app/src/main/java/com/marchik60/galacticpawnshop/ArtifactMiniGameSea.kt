@@ -101,7 +101,7 @@ private fun SeaHydroWashGame(
             for (i in bubbles.indices.reversed()) {
                 val p = bubbles[i]
                 if (p.life <= 0.05f) bubbles.removeAt(i)
-                else bubbles[i] = p.copy(x = p.x + p.vx, y = p.y + p.vy - 1.6f, life = p.life - 0.045f)
+                else bubbles[i] = p.copy(x = p.x + p.vx, y = p.y + p.vy - 1.8f, life = p.life - 0.045f)
             }
         }
     }
@@ -112,11 +112,12 @@ private fun SeaHydroWashGame(
         instruction = "Проводите пальцем по зелёным пятнам ила, чтобы смыть их струёй",
         counterBadge = "$cleaned/$totalSpots",
         progress = progress,
-        accent = Color(0xFF26C6DA),
-        arenaBg = Color(0xFF041726),
+        accent = Color(0xFF18FFFF),
+        arenaBg = Color(0xFF020E1A),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.SEA,
         combo = combo,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
@@ -141,9 +142,9 @@ private fun SeaHydroWashGame(
                     combo = if (now - lastHitTime < 450L) (combo + 1).coerceAtMost(5) else 1
                     lastHitTime = now
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    repeat(7) {
+                    repeat(8) {
                         val ang = Random.nextFloat() * 6.28f
-                        bubbles.add(FxParticle(pos.x, pos.y, cos(ang) * 4.5f, sin(ang) * 4.5f, 7.5f, Color(0xFF80DEEA)))
+                        bubbles.add(FxParticle(pos.x, pos.y, cos(ang) * 4.5f, sin(ang) * 4.5f, 8f, Color(0xFF84FFFF)))
                     }
                     stepCallback(currentTool.speedMultiplier * (1f + (combo - 1) * 0.08f))
                     if (siltSpots.isEmpty() && !done) {
@@ -159,30 +160,42 @@ private fun SeaHydroWashGame(
             Image(
                 painter = painterResource(artRes),
                 contentDescription = null,
-                modifier = Modifier.size(250.dp),
-                alpha = 0.35f + progress * 0.65f
+                modifier = Modifier.size(255.dp),
+                alpha = 0.38f + progress * 0.62f
             )
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF26C6DA))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF18FFFF).copy(alpha = 0.2f), Color.Transparent),
+                    center = center,
+                    radius = size.minDimension * 0.44f
+                ),
+                radius = size.minDimension * 0.44f,
+                center = center
+            )
             siltSpots.forEach { pt ->
                 val c = Offset(pt.x * size.width, pt.y * size.height)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF2E7D32).copy(alpha = 0.92f), Color.Transparent),
+                        colors = listOf(Color(0xFF1B5E20).copy(alpha = 0.94f), Color(0xFF00695C).copy(alpha = 0.5f), Color.Transparent),
                         center = c,
-                        radius = 64f
+                        radius = 66f
                     ),
-                    radius = 64f,
+                    radius = 66f,
                     center = c
                 )
             }
             bubbles.forEach { p ->
-                drawCircle(p.color.copy(alpha = p.life), radius = p.radius, center = Offset(p.x, p.y))
+                drawCircle(p.color.copy(alpha = p.life), radius = p.radius, center = Offset(p.x, p.y), style = Stroke(2f))
             }
             jetPos?.let { pos ->
-                drawCircle(color = Color(0xFF80DEEA).copy(alpha = 0.5f), radius = 88f, center = pos)
-                drawCircle(color = Color.White, radius = 16f, center = pos)
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Color(0xFF18FFFF).copy(alpha = 0.7f), Color.Transparent), center = pos, radius = 96f),
+                    radius = 96f,
+                    center = pos
+                )
+                drawCircle(color = Color.White, radius = 15f, center = pos)
             }
         }
     }
@@ -229,11 +242,12 @@ private fun SeaSonarScrapGame(
         instruction = if (missFeedback) "Мимо! Дождитесь, пока кольцо войдёт в зелёную зону, и жмите кнопку" else "Нажимайте кнопку снизу, когда пульсирующее кольцо внутри зелёного сектора",
         counterBadge = "$hits/5",
         progress = hits / 5f,
-        accent = Color(0xFF69F0AE),
-        arenaBg = Color(0xFF041726),
+        accent = Color(0xFF64FFDA),
+        arenaBg = Color(0xFF020E1A),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.SEA,
         isWarning = missFeedback,
         combo = combo,
         availableTools = availableTools,
@@ -289,10 +303,9 @@ private fun SeaSonarScrapGame(
             Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(185.dp))
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF69F0AE))
             val maxR = size.minDimension * 0.42f
             drawCircle(
-                color = Color(0xFF69F0AE).copy(alpha = if (inGreen) 0.45f else 0.25f),
+                color = Color(0xFF64FFDA).copy(alpha = if (inGreen) 0.45f else 0.25f),
                 radius = maxR * 0.7f,
                 style = Stroke(width = maxR * 0.30f)
             )
@@ -300,7 +313,7 @@ private fun SeaSonarScrapGame(
                 color = when {
                     missFeedback -> Color(0xFFFF5252)
                     inGreen -> Color(0xFF69F0AE)
-                    else -> Color(0xFF26C6DA)
+                    else -> Color(0xFF18FFFF)
                 },
                 radius = maxR * pulse,
                 style = Stroke(width = 14f)
@@ -324,7 +337,7 @@ private fun SeaBioCapillaryGame(
     onProgressStep: (Float) -> Unit,
     onStageComplete: () -> Unit
 ) {
-    val colors = listOf(Color(0xFF00E5FF), Color(0xFF69F0AE), Color(0xFFFFD54F), Color(0xFFFF4081))
+    val colors = listOf(Color(0xFF18FFFF), Color(0xFF69F0AE), Color(0xFFFFD54F), Color(0xFFFF4081))
     val rightOrder = remember(item.uid, item.activeDamage) { (0..3).shuffled(Random(item.uid.hashCode())) }
     var selectedLeft by remember(item.uid, item.activeDamage) { mutableStateOf<Int?>(null) }
     val linked = remember(item.uid, item.activeDamage) { mutableStateListOf<Int>() }
@@ -337,11 +350,12 @@ private fun SeaBioCapillaryGame(
         instruction = "Выберите вход слева и нажмите на выход того же цвета справа",
         counterBadge = "${linked.size}/4",
         progress = linked.size / 4f,
-        accent = Color(0xFF00E5FF),
-        arenaBg = Color(0xFF041726),
+        accent = Color(0xFF18FFFF),
+        arenaBg = Color(0xFF020E1A),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.SEA,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
         onSelectTool = onSelectTool,
@@ -354,22 +368,21 @@ private fun SeaBioCapillaryGame(
                 painter = painterResource(artRes),
                 contentDescription = null,
                 modifier = Modifier.size(190.dp).align(Alignment.Center),
-                alpha = 0.25f + (linked.size / 4f) * 0.55f
+                alpha = 0.28f + (linked.size / 4f) * 0.52f
             )
         }
 
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF00E5FF))
             val stepY = size.height / 4f
             linked.forEach { colorIdx ->
                 val rIdx = rightOrder.indexOf(colorIdx)
                 val start = Offset(94.dp.toPx(), stepY * colorIdx + stepY / 2f)
                 val end = Offset(size.width - 94.dp.toPx(), stepY * rIdx + stepY / 2f)
                 drawLine(
-                    color = colors[colorIdx].copy(alpha = 0.35f),
+                    color = colors[colorIdx].copy(alpha = 0.38f),
                     start = start,
                     end = end,
-                    strokeWidth = 26f,
+                    strokeWidth = 28f,
                     cap = StrokeCap.Round
                 )
                 drawLine(
@@ -486,11 +499,12 @@ private fun SeaPearlSealGame(
         instruction = "Ведите пальцем по шву через белые узлы, чтобы загерметизировать трещину",
         counterBadge = "${(seal * 100).roundToInt()}%",
         progress = seal,
-        accent = Color(0xFF80DEEA),
-        arenaBg = Color(0xFF041726),
+        accent = Color(0xFF84FFFF),
+        arenaBg = Color(0xFF020E1A),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.SEA,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
         onSelectTool = onSelectTool,
@@ -522,29 +536,31 @@ private fun SeaPearlSealGame(
         }
     ) {
         if (artRes != 0) {
-            Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(235.dp), alpha = 0.6f)
+            Image(painter = painterResource(artRes), contentDescription = null, modifier = Modifier.size(235.dp), alpha = 0.62f)
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF80DEEA))
             for (i in 0 until nodes.size - 1) {
                 val p1 = Offset(nodes[i].x * size.width, nodes[i].y * size.height)
                 val p2 = Offset(nodes[i + 1].x * size.width, nodes[i + 1].y * size.height)
                 val ok = i < sealedIndex
+                if (ok) {
+                    drawLine(Color(0xFF84FFFF).copy(alpha = 0.35f), p1, p2, 32f, StrokeCap.Round)
+                }
                 drawLine(
-                    color = if (ok) Color(0xFF80DEEA) else Color(0xFF004D40),
+                    color = if (ok) Color(0xFF84FFFF) else Color(0xFF00695C),
                     start = p1,
                     end = p2,
-                    strokeWidth = if (ok) 18f else 22f,
+                    strokeWidth = if (ok) 16f else 22f,
                     cap = StrokeCap.Round
                 )
             }
             nodes.getOrNull(sealedIndex + 1)?.let { next ->
                 val c = Offset(next.x * size.width, next.y * size.height)
-                drawCircle(Color(0xFF80DEEA).copy(alpha = 0.4f), radius = 40f, center = c)
+                drawCircle(Color(0xFF84FFFF).copy(alpha = 0.42f), radius = 42f, center = c)
                 drawCircle(Color.White, radius = 14f, center = c)
             }
             fingerPos?.let { p ->
-                drawCircle(Color(0xFF80DEEA).copy(alpha = 0.55f), radius = 48f, center = p)
+                drawCircle(Color(0xFF84FFFF).copy(alpha = 0.55f), radius = 48f, center = p)
             }
         }
     }
@@ -604,11 +620,12 @@ private fun SeaEchoWaveGame(
         instruction = "Двигайте ползунок, чтобы совместить синюю волну с зелёным эталоном",
         counterBadge = "${(sync * 100).roundToInt()}%",
         progress = sync,
-        accent = Color(0xFF26C6DA),
-        arenaBg = Color(0xFF041726),
+        accent = Color(0xFF18FFFF),
+        arenaBg = Color(0xFF020E1A),
         artRes = artRes,
         toolRes = toolRes,
         broken = toolBroken,
+        biome = ArenaBiome.SEA,
         availableTools = availableTools,
         selectedToolId = selectedToolId,
         onSelectTool = onSelectTool,
@@ -619,23 +636,22 @@ private fun SeaEchoWaveGame(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF0B1326))
-                    .border(1.5.dp, if (inSync) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
+                    .background(Color(0xFF05182B))
+                    .border(1.5.dp, if (inSync) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Slider(
                     value = freq,
                     onValueChange = { if (!done && !toolBroken) freq = it },
                     colors = SliderDefaults.colors(
-                        thumbColor = if (inSync) Color(0xFF69F0AE) else Color(0xFF26C6DA),
-                        activeTrackColor = if (inSync) Color(0xFF69F0AE) else Color(0xFF26C6DA)
+                        thumbColor = if (inSync) Color(0xFF69F0AE) else Color(0xFF18FFFF),
+                        activeTrackColor = if (inSync) Color(0xFF69F0AE) else Color(0xFF18FFFF)
                     )
                 )
             }
         }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCyberGrid(Color(0xFF26C6DA))
             val targetPath = Path()
             val userPath = Path()
             val steps = 70
@@ -652,7 +668,7 @@ private fun SeaEchoWaveGame(
                 }
             }
             drawPath(targetPath, Color(0xFF69F0AE).copy(alpha = 0.45f), style = Stroke(width = 18f, cap = StrokeCap.Round))
-            drawPath(userPath, if (inSync) Color(0xFF69F0AE) else Color(0xFF00E5FF), style = Stroke(width = 10f, cap = StrokeCap.Round))
+            drawPath(userPath, if (inSync) Color(0xFF69F0AE) else Color(0xFF18FFFF), style = Stroke(width = 10f, cap = StrokeCap.Round))
         }
     }
 }
