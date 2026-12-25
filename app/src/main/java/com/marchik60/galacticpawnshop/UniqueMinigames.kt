@@ -1,16 +1,12 @@
 package com.marchik60.galacticpawnshop
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,7 +38,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -999,211 +994,6 @@ private fun SonicDissolveCanvas(
                     style = Stroke(width = 2.dp.toPx())
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun ScavengeStealthMinigameDialog(
-    node: ScavengeNodeSpec,
-    guardTitle: String,
-    onSuccess: () -> Unit,
-    onCaughtByGuard: () -> Unit,
-    onCancel: () -> Unit
-) {
-    var timeLeft by remember(node.id) { mutableFloatStateOf(node.timeLimitSec) }
-    var progress by remember(node.id) { mutableFloatStateOf(0f) }
-    var holding by remember(node.id) { mutableStateOf(false) }
-    var elapsed by remember(node.id) { mutableFloatStateOf(0f) }
-    var finished by remember(node.id) { mutableStateOf(false) }
-
-    val cyclePos = (elapsed % node.guardCycleSec) / node.guardCycleSec
-    val guardWatching = cyclePos > 0.65f
-    val guardWarning = cyclePos in 0.52f..0.65f
-
-    val statusColor by animateColorAsState(
-        targetValue = when {
-            guardWatching -> Color(0xFFFF1744)
-            guardWarning -> Color(0xFFFFAB00)
-            else -> Color(0xFF00E676)
-        },
-        label = "stealthColor"
-    )
-
-    LaunchedEffect(node.id) {
-        while (!finished) {
-            delay(40L)
-            elapsed += 0.04f
-            timeLeft = (timeLeft - 0.04f).coerceAtLeast(0f)
-
-            if (holding) {
-                if (guardWatching) {
-                    finished = true
-                    onCaughtByGuard()
-                    break
-                } else {
-                    progress = (progress + 0.014f).coerceAtMost(1f)
-                    if (progress >= 1f) {
-                        finished = true
-                        onSuccess()
-                        break
-                    }
-                }
-            }
-            if (timeLeft <= 0f && !finished) {
-                finished = true
-                onCaughtByGuard()
-                break
-            }
-        }
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.82f))
-            .padding(18.dp)
-    ) {
-        GlassBevelPanel(
-            accentColor = statusColor,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = node.title.uppercase(),
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 15.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "⏱ %.1fс".format(timeLeft),
-                    color = if (timeLeft < 4f) Color(0xFFFF5252) else Color(0xFFFFD54F),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 15.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF0A1324))
-                    .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-            ) {
-                Text(text = "🕵️", fontSize = 18.sp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "ЗАДАЧА:",
-                        color = Color(0xFF00E5FF),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = "${node.taskHint}. Зажимайте кнопку, только пока охрана не смотрит!",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(statusColor.copy(alpha = 0.25f))
-                    .border(1.5.dp, statusColor, RoundedCornerShape(12.dp))
-                    .padding(10.dp)
-            ) {
-                Text(
-                    text = when {
-                        guardWatching -> "🚨 $guardTitle СМОТРИТ СЮДА! ОТПУСТИ!"
-                        guardWarning -> "⚠️ Охрана оборачивается... Приготовься замереть!"
-                        else -> "👁️ Путь чист! Зажми кнопку взлома!"
-                    },
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(18.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF1A233A))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(progress)
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF00E5FF), Color(0xFF00E676))))
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (holding) Color(0xFF00BFA5) else Color(0xFF1E88E5)
-                    )
-                    .pointerInput(node.id) {
-                        detectTapGestures(
-                            onPress = {
-                                holding = true
-                                tryAwaitRelease()
-                                holding = false
-                            }
-                        )
-                    }
-            ) {
-                Text(
-                    text = if (holding) "ВСКРЫВАЕМ ТАЙНИК... (${(progress * 100).roundToInt()}%)" else "ЗАЖМИ И ДЕРЖИ ДЛЯ ПОИСКА",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 13.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Отступить со свалки",
-                color = Color(0xFF90A4AE),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        finished = true
-                        onCancel()
-                    }
-                    .padding(vertical = 4.dp)
-            )
         }
     }
 }
