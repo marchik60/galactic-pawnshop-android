@@ -173,24 +173,21 @@ data class ArtifactSpec(
 )
 
 enum class ScavengeMechanic {
-    // 5 для Космоса
-    SPACE_LOCK_RINGS,       // Попадание в зелёную зону вращающегося кольца (4 кольца)
-    SPACE_WIRE_CUT_ORDER,   // Отключение охранных реле по порядку за 60 сек
-    SPACE_DEBRIS_SWEEP,     // Расчистка тяжёлых обломков от капсулы
-    SPACE_CAPACITOR_TAP,    // Разрядка пульсирующих конденсаторов маяка
-    SPACE_FREQ_HOLD,        // Удержание частоты глушилки в коридоре
-    // 5 для Глубин
-    SEA_SONAR_HUNT,         // Поиск сундука по частоте пинга сонара
-    SEA_VALVE_ALIGN,        // Выравнивание 4 клапанов давления шлюза
-    SEA_CLAM_PRY_TAP,       // Быстрое вскрытие створок гигантской раковины
-    SEA_CURRENT_GUIDE,      // Проводка батискаф-клешни к реликвии
-    SEA_GLYPH_SEQUENCE,     // Активация морских рун алтаря по очереди
-    // 5 для Зимы
-    WINTER_ICE_DRILL,       // Бурение ледяного керна без перегрева
-    WINTER_SNOW_CLEAR,      // Сметание сугроба с почтового контейнера
-    WINTER_FROST_DIAL,      // Подбор шифра крио-замка по точкам
-    WINTER_KNOT_UNTIE,      // Развязывание ледяных узлов мешка саней
-    WINTER_BEACON_JAM       // Перехват и глушение полярного маяка
+    SPACE_LOCK_RINGS,
+    SPACE_WIRE_CUT_ORDER,
+    SPACE_DEBRIS_SWEEP,
+    SPACE_CAPACITOR_TAP,
+    SPACE_FREQ_HOLD,
+    SEA_SONAR_HUNT,
+    SEA_VALVE_ALIGN,
+    SEA_CLAM_PRY_TAP,
+    SEA_CURRENT_GUIDE,
+    SEA_GLYPH_SEQUENCE,
+    WINTER_ICE_DRILL,
+    WINTER_SNOW_CLEAR,
+    WINTER_FROST_DIAL,
+    WINTER_KNOT_UNTIE,
+    WINTER_BEACON_JAM
 }
 
 @Immutable
@@ -222,7 +219,10 @@ data class RepairItemInstance(
     var secondaryPending: DamageType?,
     var usedHackJob: Boolean = false,
     var isCompleted: Boolean = false,
-    val source: String = "Клиент"
+    val source: String = "Клиент",
+    val clientName: String = "Посетитель",
+    val clientDrawable: String = "char_mechanic",
+    var deadlineRemainingSec: Int = 600 // 10 минут на ремонт артефакта
 )
 
 data class ShopListing(
@@ -348,7 +348,7 @@ class GamePrefsStorage(context: Context) {
             ?.split(",")
             ?.filter { it.isNotBlank() }
             ?: emptyList()
-        set(v) = prefs.edit().putString("recent_scavenge_ids", v.takeLast(4).joinToString(",")).apply()
+        set(v) = prefs.edit().putString("recent_scavenge_ids", v.takeLast(6).joinToString(",")).apply()
 
     fun getUnlockedSet(key: String): MutableSet<String> =
         prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -357,7 +357,6 @@ class GamePrefsStorage(context: Context) {
         prefs.edit().putStringSet(key, set).apply()
     }
 
-    /** Сохранение прочности каждого инструмента по ID */
     fun saveToolDurabilities(toolsMap: Map<String, OwnedToolState>) {
         val obj = JSONObject()
         toolsMap.forEach { (id, state) ->
@@ -380,7 +379,6 @@ class GamePrefsStorage(context: Context) {
         return result
     }
 
-    /** Сохранение и загрузка склада артефактов */
     fun saveWarehouse(items: List<RepairItemInstance>) {
         val arr = JSONArray()
         items.forEach { item ->
@@ -400,7 +398,6 @@ class GamePrefsStorage(context: Context) {
         return list
     }
 
-    /** Сохранение и загрузка витрины */
     fun saveListings(listings: List<ShopListing>) {
         val arr = JSONArray()
         listings.forEach { l ->
@@ -434,7 +431,6 @@ class GamePrefsStorage(context: Context) {
         return list
     }
 
-    /** Сохранение и загрузка статистики */
     fun saveStats(stats: GameStatistics) {
         prefs.edit()
             .putInt("stat_restored", stats.totalRestored)
@@ -472,6 +468,9 @@ class GamePrefsStorage(context: Context) {
         put("hack", item.usedHackJob)
         put("done", item.isCompleted)
         put("source", item.source)
+        put("clientName", item.clientName)
+        put("clientDrawable", item.clientDrawable)
+        put("deadlineSec", item.deadlineRemainingSec)
     }
 
     private fun deserializeRepairItem(o: JSONObject): RepairItemInstance? {
@@ -487,7 +486,10 @@ class GamePrefsStorage(context: Context) {
             secondaryPending = secDmg,
             usedHackJob = o.optBoolean("hack", false),
             isCompleted = o.optBoolean("done", false),
-            source = o.optString("source", "Клиент")
+            source = o.optString("source", "Клиент"),
+            clientName = o.optString("clientName", "Посетитель"),
+            clientDrawable = o.optString("clientDrawable", "char_mechanic"),
+            deadlineRemainingSec = o.optInt("deadlineSec", 600)
         )
     }
 }
