@@ -109,7 +109,7 @@ fun WorkshopTab(
 
         if (selectedItem != null) {
             val reqDamage = selectedItem.activeDamage
-            val hackTool = GameCatalog.getHackTool(reqDamage)
+            val hackTool = GameCatalog.getHackToolFor(reqDamage, state.currentLocationId)
             val ownedMatching = state.ownedTools.filter { it.spec.damageType == reqDamage }
             val activeOwned = ownedMatching.firstOrNull { it.spec.id == selectedToolId }
             val activeSpec = activeOwned?.spec ?: hackTool
@@ -259,6 +259,8 @@ fun ToolsCatalogTab(
     onBuyTool: (ToolSpec) -> Unit,
     onOpenToolRepair: (OwnedToolState) -> Unit
 ) {
+    val sectorTools = GameCatalog.getToolsForLocation(state.currentLocationId)
+
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -266,7 +268,7 @@ fun ToolsCatalogTab(
     ) {
         item {
             Text(
-                text = "🛠️ ПРОФЕССИОНАЛЬНОЕ ОБОРУДОВАНИЕ",
+                text = "🛠️ ОБОРУДОВАНИЕ СЕКТОРА",
                 color = Color(0xFFFFD54F),
                 fontWeight = FontWeight.Black,
                 fontSize = 14.sp
@@ -278,7 +280,7 @@ fun ToolsCatalogTab(
             )
         }
 
-        items(GameCatalog.allTools, key = { it.id }) { spec ->
+        items(sectorTools, key = { it.id }) { spec ->
             val owned = state.ownedTools.firstOrNull { it.spec.id == spec.id }
             val resId = rememberDrawableRes(spec.drawableName)
             val isBroken = owned != null && !spec.isInfinite && owned.durability <= 0
@@ -338,14 +340,14 @@ fun ToolsCatalogTab(
                     }
 
                     if (owned == null) {
-                        val canBuy = if (spec.crystalPrice > 0) state.crystals >= spec.crystalPrice else state.credits >= spec.creditPrice
-                        val priceLabel = if (spec.crystalPrice > 0) "${spec.crystalPrice} 💎" else "${spec.creditPrice} Cr"
+                        val canBuy = if (spec.costCrystals > 0) state.crystals >= spec.costCrystals else state.credits >= spec.costCredits
+                        val priceLabel = if (spec.costCrystals > 0) "${spec.costCrystals} 💎" else "${spec.costCredits} Cr"
                         Tactile3DButton(
                             text = priceLabel,
-                            topColor = if (spec.crystalPrice > 0) Color(0xFFE040FB) else Color(0xFF00E5FF),
-                            bottomColor = if (spec.crystalPrice > 0) Color(0xFF8E24AA) else Color(0xFF00838F),
-                            rimColor = if (spec.crystalPrice > 0) Color(0xFF4A148C) else Color(0xFF004D40),
-                            textColor = if (spec.crystalPrice > 0) Color.White else Color(0xFF04101C),
+                            topColor = if (spec.costCrystals > 0) Color(0xFFE040FB) else Color(0xFF00E5FF),
+                            bottomColor = if (spec.costCrystals > 0) Color(0xFF8E24AA) else Color(0xFF00838F),
+                            rimColor = if (spec.costCrystals > 0) Color(0xFF4A148C) else Color(0xFF004D40),
+                            textColor = if (spec.costCrystals > 0) Color.White else Color(0xFF04101C),
                             enabled = canBuy,
                             height = 36.dp,
                             fontSize = 11.sp,
