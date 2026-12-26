@@ -19,13 +19,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +49,30 @@ private enum class GameTab(val title: String, val icon: String) {
     TOOLS("Арсенал", "🧰")
 }
 
+private fun clientsForLocation(locationId: LocationId): List<ClientSpec> = when (locationId) {
+    LocationId.SPACE -> GameCatalog.spaceClients
+    LocationId.SEA -> GameCatalog.seaClients
+    LocationId.WINTER -> GameCatalog.winterClients
+    else -> GameCatalog.allClients
+}
+
+private fun ArtifactSpec.toRepairInstance(
+    uid: String,
+    condition: Float,
+    isCompleted: Boolean = condition >= 0.999f,
+    clientName: String = "Посетитель",
+    clientDrawable: String = "char_mechanic"
+): RepairItemInstance = RepairItemInstance(
+    uid = uid,
+    artifact = this,
+    conditionPercent = (condition * 100f).roundToInt().coerceIn(0, 100),
+    activeDamage = primaryDamage,
+    secondaryPending = secondaryDamage,
+    isCompleted = isCompleted,
+    clientName = clientName,
+    clientDrawable = clientDrawable
+)
+
 @Composable
 fun GalacticPawnshopGameScreen() {
     val context = LocalContext.current
@@ -68,36 +90,35 @@ fun GalacticPawnshopGameScreen() {
     var upgrades by remember { mutableStateOf(prefs.loadUpgrades()) }
     var activeTab by remember { mutableStateOf(GameTab.PAWNSHOP) }
 
-    val allLocations = remember(customLocations) { GameCatalog.builtInLocations + customLocations }
+    val builtInLocations = remember { GameCatalog.locations.filterNot { it.isLocked } }
+    val allLocations = remember(customLocations, builtInLocations) { builtInLocations + customLocations }
     val currentLocation = remember(activeLocId, allLocations) {
-        allLocations.firstOrNull { it.id == activeLocId } ?: GameCatalog.builtInLocations.first()
+        allLocations.firstOrNull { it.id == activeLocId } ?: builtInLocations.first()
     }
 
     val toolsState = remember {
         mutableStateListOf<ToolSpec>().apply { addAll(GameCatalog.allTools) }
     }
 
-    // Склад и витрина (один список; isOnShowcase = true означает, что лот стоит на витрине)
+    val showcaseUids = remember { mutableStateListOf<String>() }
+    val showcasePrices = remember { mutableStateMapOf<String, Int>() }
+
+    // Склад и витрина (позиции с uid в showcaseUids считаются выставленными на витрину)
     val inventory = remember {
         mutableStateListOf<InventoryArtifact>().apply {
             val starter1 = GameCatalog.spaceArtifacts[0]
             val starter2 = GameCatalog.spaceArtifacts[1]
-            add(InventoryArtifact("init_1", starter1, 0.42f, 65, isOnShowcase = false))
-            add(
-                InventoryArtifact(
-                    uid = "init_2",
-                    spec = starter2,
-                    condition = 1.0f,
-                    purchasePrice = 95,
-                    isOnShowcase = true,
-                    showcasePrice = EconomyBalance.calculateMarketPrice(starter2, 1.0f, 1)
-                )
-            )
+            add(InventoryArtifact("init_1", starter1, 0.42f, 65))
+            val price2 = EconomyBalance.calculateMarketPrice(starter2, 1.0f, 1)
+            add(InventoryArtifact("init_2", starter2, 1.0f, 95, isRestored = true))
+            showcaseUids.add("init_2")
+            showcasePrices["init_2"] = price2
         }
     }
 
     var activeRepair by remember { mutableStateOf<ActiveRepairTask?>(null) }
     var activeVisitor by remember { mutableStateOf<ActiveVisitor?>(null) }
+    var activeVisitorShowcaseUid by remember { mutableStateOf<String?>(null) }
     var showBargainDialog by remember { mutableStateOf(false) }
 
     // Починка/калибровка инструмента в мини-игре за 01:00
@@ -112,9 +133,9 @@ fun GalacticPawnshopGameScreen() {
 
     val quests = remember {
         mutableStateListOf(
-            DailyQuest("q_rep", "Отреставрировать 2 артефакта", 2, 0, 260, 3, false),
-            DailyQuest("q_deal", "Закрыть 2 сделки на витрине", 2, 0, 300, 4, false),
-            DailyQuest("q_junk", "Сделать 1 вылазку на свалку", 1, 0, 220, 2, false)
+            DailyQuest("q_rep", "Отреставрировать 2 артефакта", 0, 2, 260, 3, false),
+            DailyQuest("q_deal", "Закрыть 2 сделки на витрине", 0, 2, 300, 4, false),
+            DailyQuest("q_junk", "Сделать 1 вылазку на свалку", 0, 1, 220, 2, false)
         )
     }
 
@@ -142,71 +163,82 @@ fun GalacticPawnshopGameScreen() {
     }
 
     fun spawnNextVisitor() {
-        val locCustomers = GameCatalog.customersFor(currentLocation.id)
+        val locCustomers = clientsForLocation(currentLocation.id)
         val customer = locCustomers.random()
-        val showcaseItems = inventory.filter { it.isOnShowcase && it.isRestored }
+        val showcaseItems = inventory.filter { it.uid in showcaseUids && it.isRestored }
 
         val roll = Random.nextFloat()
         if (showcaseItems.isNotEmpty() && roll < 0.52f) {
-            // Покупатель пришёл на конкретный готовый товар с витрины!
             val targetItem = showcaseItems.random()
             val fair = EconomyBalance.calculateMarketPrice(targetItem.spec, targetItem.condition, upgrades.scannerLevel)
             val initOffer = EconomyBalance.calculateInitialOffer(TradeMode.SELL_TO_CUSTOMER, fair, customer, upgrades.charismaLevel)
+            activeVisitorShowcaseUid = targetItem.uid
             activeVisitor = ActiveVisitor(
                 uid = "vis_${System.nanoTime()}",
                 customer = customer,
                 mode = TradeMode.SELL_TO_CUSTOMER,
-                artifact = targetItem.spec,
-                artifactCondition = targetItem.condition,
+                item = targetItem.spec.toRepairInstance(
+                    uid = targetItem.uid,
+                    condition = targetItem.condition,
+                    isCompleted = true,
+                    clientName = customer.name,
+                    clientDrawable = customer.drawableName
+                ),
                 fairPrice = fair,
-                initialOffer = initOffer,
                 counterOffer = initOffer,
                 roundsLeft = EconomyBalance.MAX_BARGAIN_ROUNDS,
                 mood = DealMood.FRIENDLY,
-                dialogueLine = "Присмотрел на вашей витрине «${targetItem.spec.name}»! Готов забрать за $initOffer 🪙.",
-                showcaseItemUid = targetItem.uid
+                lastMessage = "Присмотрел на вашей витрине «${targetItem.spec.name}»! Готов забрать за $initOffer 🪙."
             )
         } else if (roll < 0.78f) {
-            // Посетитель приносит артефакт на скупку
             val locArts = GameCatalog.allArtifacts.filter { it.locationId == currentLocation.id && !it.junkyardOnly }
                 .ifEmpty { GameCatalog.spaceArtifacts }
             val art = locArts.random()
             val cond = (0.25f + Random.nextFloat() * 0.45f)
             val fair = EconomyBalance.calculateMarketPrice(art, cond, upgrades.scannerLevel)
             val initOffer = EconomyBalance.calculateInitialOffer(TradeMode.BUY_FROM_CUSTOMER, fair, customer, upgrades.charismaLevel)
+            activeVisitorShowcaseUid = null
             activeVisitor = ActiveVisitor(
                 uid = "vis_${System.nanoTime()}",
                 customer = customer,
                 mode = TradeMode.BUY_FROM_CUSTOMER,
-                artifact = art,
-                artifactCondition = cond,
+                item = art.toRepairInstance(
+                    uid = "vis_item_${System.nanoTime()}",
+                    condition = cond,
+                    isCompleted = false,
+                    clientName = customer.name,
+                    clientDrawable = customer.drawableName
+                ),
                 fairPrice = fair,
-                initialOffer = initOffer,
                 counterOffer = initOffer,
                 roundsLeft = EconomyBalance.MAX_BARGAIN_ROUNDS,
                 mood = DealMood.NEUTRAL,
-                dialogueLine = "${customer.greeting} Продам «${art.name}» за $initOffer 🪙."
+                lastMessage = "${customer.greeting} Продам «${art.name}» за $initOffer 🪙."
             )
         } else {
-            // Клиентский заказ на реставрацию: сначала чиним в мастерской, торг ТОЛЬКО после ремонта!
             val locArts = GameCatalog.allArtifacts.filter { it.locationId == currentLocation.id }
                 .ifEmpty { GameCatalog.spaceArtifacts }
             val art = locArts.random()
             val cond = (0.20f + Random.nextFloat() * 0.35f)
             val fairRestored = EconomyBalance.calculateMarketPrice(art, 1.0f, upgrades.scannerLevel)
             val initOffer = EconomyBalance.calculateInitialOffer(TradeMode.CLIENT_REPAIR_ORDER, fairRestored, customer, upgrades.charismaLevel)
+            activeVisitorShowcaseUid = null
             activeVisitor = ActiveVisitor(
                 uid = "vis_${System.nanoTime()}",
                 customer = customer,
                 mode = TradeMode.CLIENT_REPAIR_ORDER,
-                artifact = art,
-                artifactCondition = cond,
+                item = art.toRepairInstance(
+                    uid = "ord_item_${System.nanoTime()}",
+                    condition = cond,
+                    isCompleted = false,
+                    clientName = customer.name,
+                    clientDrawable = customer.drawableName
+                ),
                 fairPrice = fairRestored,
-                initialOffer = initOffer,
                 counterOffer = initOffer,
                 roundsLeft = EconomyBalance.MAX_BARGAIN_ROUNDS,
                 mood = DealMood.FRIENDLY,
-                dialogueLine = "Отреставрируйте мой «${art.name}»! О цене договоримся сразу после ремонта."
+                lastMessage = "Отреставрируйте мой «${art.name}»! О цене договоримся сразу после ремонта."
             )
         }
     }
@@ -215,13 +247,11 @@ fun GalacticPawnshopGameScreen() {
         if (activeVisitor == null) spawnNextVisitor()
     }
 
-    // Завершение реставрации артефакта (успешное или аварийное при истечении 01:00)
     fun finishArtifactRepair(task: ActiveRepairTask, timedOut: Boolean) {
         activeRepair = null
         advanceQuest("q_rep", 1)
         addXp(45)
 
-        // Снижаем прочность активных инструментов
         for (i in toolsState.indices) {
             val t = toolsState[i]
             if (t.locationId == currentLocation.id && t.unlocked && t.durability > 0) {
@@ -230,7 +260,6 @@ fun GalacticPawnshopGameScreen() {
         }
 
         if (timedOut) {
-            // Время 01:00 вышло -> ремонт завершается бесплатно, но 50% шанс вызова полиции!
             val callPolice = Random.nextFloat() < 0.50f
             if (callPolice) {
                 policeRaid = PoliceRaidEvent(
@@ -250,7 +279,6 @@ fun GalacticPawnshopGameScreen() {
         }
 
         if (task.isClientOrder && task.clientCustomer != null) {
-            // Для клиентского заказа: ремонт завершён -> теперь открываем окно торга с клиентом!
             val fair = EconomyBalance.calculateMarketPrice(task.spec, 1.0f, upgrades.scannerLevel)
             val offer = EconomyBalance.calculateInitialOffer(
                 TradeMode.CLIENT_REPAIR_ORDER,
@@ -258,36 +286,44 @@ fun GalacticPawnshopGameScreen() {
                 task.clientCustomer,
                 upgrades.charismaLevel
             )
+            activeVisitorShowcaseUid = null
             activeVisitor = ActiveVisitor(
                 uid = "ord_done_${System.nanoTime()}",
                 customer = task.clientCustomer,
                 mode = TradeMode.CLIENT_REPAIR_ORDER,
-                artifact = task.spec,
-                artifactCondition = 1.0f,
+                item = task.spec.toRepairInstance(
+                    uid = "ord_done_item_${System.nanoTime()}",
+                    condition = 1.0f,
+                    isCompleted = true,
+                    clientName = task.clientCustomer.name,
+                    clientDrawable = task.clientCustomer.drawableName
+                ),
                 fairPrice = fair,
-                initialOffer = offer,
                 counterOffer = offer,
                 roundsLeft = EconomyBalance.MAX_BARGAIN_ROUNDS,
                 mood = DealMood.DELIGHTED,
-                dialogueLine = "Невероятно! «${task.spec.name}» как новый! Предлагаю $offer 🪙 за работу."
+                lastMessage = "Невероятно! «${task.spec.name}» как новый! Предлагаю $offer 🪙 за работу."
             )
             activeTab = GameTab.PAWNSHOP
             showBargainDialog = true
         } else {
-            // Собственный артефакт -> автоматически выставляем на витрину по рыночной цене!
             val marketPrice = EconomyBalance.calculateMarketPrice(task.spec, 1.0f, upgrades.scannerLevel)
-            val onShowcaseCount = inventory.count { it.isOnShowcase }
+            val onShowcaseCount = inventory.count { it.uid in showcaseUids }
             val putOnShowcase = onShowcaseCount < upgrades.showcaseSlots
+            val newUid = "restored_${System.nanoTime()}"
             inventory.add(
                 InventoryArtifact(
-                    uid = "restored_${System.nanoTime()}",
+                    uid = newUid,
                     spec = task.spec,
                     condition = 1.0f,
                     purchasePrice = task.purchasePrice + task.repairCostPaid,
-                    isOnShowcase = putOnShowcase,
-                    showcasePrice = marketPrice
+                    isRestored = true
                 )
             )
+            if (putOnShowcase) {
+                showcaseUids.add(newUid)
+                showcasePrices[newUid] = marketPrice
+            }
             activeTab = GameTab.PAWNSHOP
             if (putOnShowcase) {
                 statusBanner = "✨ «${task.spec.name}» выставлен на витрину по рыночной цене $marketPrice 🪙!"
@@ -325,7 +361,6 @@ fun GalacticPawnshopGameScreen() {
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            // Верхняя панель ресурсов
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -384,7 +419,6 @@ fun GalacticPawnshopGameScreen() {
 
             Spacer(Modifier.height(6.dp))
 
-            // Переключатель локаций
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
@@ -474,16 +508,13 @@ fun GalacticPawnshopGameScreen() {
 
             Spacer(Modifier.height(8.dp))
 
-            // Основная рабочая зона вкладок
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
                 when (activeTab) {
-                    // ==================== ВКЛАДКА 1: ВИТРИНА И ТОРГ ====================
                     GameTab.PAWNSHOP -> {
-                        // Карточка текущего посетителя у стойки
                         activeVisitor?.let { vis ->
                             val custRes = rememberDrawableRes(vis.customer.drawableName)
                             val artRes = rememberDrawableRes(vis.artifact.drawableName)
@@ -567,7 +598,6 @@ fun GalacticPawnshopGameScreen() {
                                     Spacer(Modifier.height(10.dp))
 
                                     if (vis.mode == TradeMode.CLIENT_REPAIR_ORDER && vis.artifactCondition < 0.999f) {
-                                        // Клиентский заказ: сначала берём в ремонт, торг ТОЛЬКО после ремонта!
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                             Button(
                                                 onClick = {
@@ -577,7 +607,7 @@ fun GalacticPawnshopGameScreen() {
                                                         activeRepair = ActiveRepairTask(
                                                             uid = "client_rep_${System.nanoTime()}",
                                                             spec = vis.artifact,
-                                                            initialCondition = vis.artifactCondition,
+                                                            condition = vis.artifactCondition,
                                                             currentProgress = 0f,
                                                             purchasePrice = 0,
                                                             repairCostPaid = 0,
@@ -585,6 +615,7 @@ fun GalacticPawnshopGameScreen() {
                                                             clientCustomer = vis.customer
                                                         )
                                                         activeVisitor = null
+                                                        activeVisitorShowcaseUid = null
                                                         activeTab = GameTab.WORKSHOP
                                                         statusBanner = "🛠️ Заказ клиента принят! Отреставрируйте за 01:00 для торга."
                                                     }
@@ -628,7 +659,6 @@ fun GalacticPawnshopGameScreen() {
 
                         Spacer(Modifier.height(10.dp))
 
-                        // Кнопка вылазки на свалку (мини-игра 01:00)
                         Button(
                             onClick = { showJunkyardDialog = true },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9100)),
@@ -645,8 +675,7 @@ fun GalacticPawnshopGameScreen() {
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Витрина отреставрированных товаров (нажатие открывает торг с покупателем!)
-                        val showcaseList = inventory.filter { it.isOnShowcase }
+                        val showcaseList = inventory.filter { it.uid in showcaseUids }
                         Text(
                             text = "🏪 ВИТРИНА ЛОМБАРДА (${showcaseList.size}/${upgrades.showcaseSlots}) — нажмите для торга",
                             color = Color.White,
@@ -675,21 +704,25 @@ fun GalacticPawnshopGameScreen() {
                                         .background(Color(0xFF0E1A35).copy(alpha = 0.95f))
                                         .border(1.2.dp, Color(0xFF69F0AE).copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                                         .clickable {
-                                            val buyer = GameCatalog.customersFor(currentLocation.id).random()
+                                            val buyer = clientsForLocation(currentLocation.id).random()
                                             val initBid = EconomyBalance.calculateInitialOffer(TradeMode.SELL_TO_CUSTOMER, fair, buyer, upgrades.charismaLevel)
+                                            activeVisitorShowcaseUid = item.uid
                                             activeVisitor = ActiveVisitor(
                                                 uid = "sell_${item.uid}_${System.nanoTime()}",
                                                 customer = buyer,
                                                 mode = TradeMode.SELL_TO_CUSTOMER,
-                                                artifact = item.spec,
-                                                artifactCondition = item.condition,
+                                                item = item.spec.toRepairInstance(
+                                                    uid = item.uid,
+                                                    condition = item.condition,
+                                                    isCompleted = true,
+                                                    clientName = buyer.name,
+                                                    clientDrawable = buyer.drawableName
+                                                ),
                                                 fairPrice = fair,
-                                                initialOffer = initBid,
                                                 counterOffer = initBid,
                                                 roundsLeft = EconomyBalance.MAX_BARGAIN_ROUNDS,
                                                 mood = DealMood.FRIENDLY,
-                                                dialogueLine = "Отличный экземпляр «${item.spec.name}»! Готов взять за $initBid 🪙.",
-                                                showcaseItemUid = item.uid
+                                                lastMessage = "Отличный экземпляр «${item.spec.name}»! Готов взять за $initBid 🪙."
                                             )
                                             showBargainDialog = true
                                         }
@@ -722,8 +755,7 @@ fun GalacticPawnshopGameScreen() {
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Склад невосстановленных находок
-                        val warehouseList = inventory.filter { !it.isOnShowcase }
+                        val warehouseList = inventory.filter { it.uid !in showcaseUids }
                         Text(
                             text = "📦 СКЛАД НАХОДОК (${warehouseList.size})",
                             color = Color(0xFFFFD54F),
@@ -760,12 +792,10 @@ fun GalacticPawnshopGameScreen() {
                                 if (item.isRestored) {
                                     Button(
                                         onClick = {
-                                            if (inventory.count { it.isOnShowcase } < upgrades.showcaseSlots) {
-                                                val idx = inventory.indexOfFirst { it.uid == item.uid }
-                                                if (idx >= 0) {
-                                                    val fair = EconomyBalance.calculateMarketPrice(item.spec, 1f, upgrades.scannerLevel)
-                                                    inventory[idx] = item.copy(isOnShowcase = true, showcasePrice = fair)
-                                                }
+                                            if (inventory.count { it.uid in showcaseUids } < upgrades.showcaseSlots) {
+                                                val fair = EconomyBalance.calculateMarketPrice(item.spec, 1f, upgrades.scannerLevel)
+                                                showcaseUids.add(item.uid)
+                                                showcasePrices[item.uid] = fair
                                             } else {
                                                 statusBanner = "Нет свободных мест на витрине! Улучшите витрину (⚡)."
                                             }
@@ -783,10 +813,12 @@ fun GalacticPawnshopGameScreen() {
                                             } else if (credits >= repCost) {
                                                 addCredits(-repCost)
                                                 inventory.removeAll { it.uid == item.uid }
+                                                showcaseUids.remove(item.uid)
+                                                showcasePrices.remove(item.uid)
                                                 activeRepair = ActiveRepairTask(
                                                     uid = "rep_${System.nanoTime()}",
                                                     spec = item.spec,
-                                                    initialCondition = item.condition,
+                                                    condition = item.condition,
                                                     currentProgress = 0f,
                                                     purchasePrice = item.purchasePrice,
                                                     repairCostPaid = repCost
@@ -806,7 +838,6 @@ fun GalacticPawnshopGameScreen() {
                         }
                     }
 
-                    // ==================== ВКЛАДКА 2: ВЕРСТАК (ТАЙМЕР 01:00) ====================
                     GameTab.WORKSHOP -> {
                         val task = activeRepair
                         if (task == null) {
@@ -881,7 +912,6 @@ fun GalacticPawnshopGameScreen() {
                         }
                     }
 
-                    // ==================== ВКЛАДКА 3: АРСЕНАЛ ИНСТРУМЕНТОВ ====================
                     GameTab.TOOLS -> {
                         Text(
                             text = "🧰 ИНСТРУМЕНТЫ СЕКТОРА (${currentLocation.title})",
@@ -983,7 +1013,6 @@ fun GalacticPawnshopGameScreen() {
 
             Spacer(Modifier.height(6.dp))
 
-            // Нижняя навигация
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -1011,7 +1040,6 @@ fun GalacticPawnshopGameScreen() {
             }
         }
 
-        // ==================== ДИАЛОГ КАЛИБРОВКИ/ПОЧИНКИ ИНСТРУМЕНТА (01:00) ====================
         calibratingTool?.let { tool ->
             val calSpec = remember(tool.id) { MinigameRegistry.forToolCalibration(tool) }
             Dialog(
@@ -1032,7 +1060,6 @@ fun GalacticPawnshopGameScreen() {
                             speedMultiplier = 1.15f,
                             timeLimitSec = 60,
                             onTimeExpired = {
-                                // Таймер 01:00 истёк -> инструмент ломается окончательно и удаляется из Арсенала!
                                 toolsState.removeAll { it.id == tool.id }
                                 calibratingTool = null
                                 statusBanner = "💥 ПРОВАЛ КАЛИБРОВКИ! «${tool.name}» сгорел полностью — только на выброс!"
@@ -1060,9 +1087,9 @@ fun GalacticPawnshopGameScreen() {
             }
         }
 
-        // ==================== ДИАЛОГ ТОРГА ====================
         if (showBargainDialog && activeVisitor != null) {
             val vis = activeVisitor!!
+            val showcaseUid = activeVisitorShowcaseUid
             BargainDialog(
                 visitor = vis,
                 credits = credits,
@@ -1080,7 +1107,7 @@ fun GalacticPawnshopGameScreen() {
                                         spec = vis.artifact,
                                         condition = vis.artifactCondition,
                                         purchasePrice = price,
-                                        isOnShowcase = false
+                                        isRestored = false
                                     )
                                 )
                                 statusBanner = "🤝 Куплен «${vis.artifact.name}» за $price 🪙! Отправьте на верстак."
@@ -1088,7 +1115,11 @@ fun GalacticPawnshopGameScreen() {
                         }
                         TradeMode.SELL_TO_CUSTOMER -> {
                             addCredits(price)
-                            vis.showcaseItemUid?.let { uid -> inventory.removeAll { it.uid == uid } }
+                            showcaseUid?.let { uid ->
+                                inventory.removeAll { it.uid == uid }
+                                showcaseUids.remove(uid)
+                                showcasePrices.remove(uid)
+                            }
                             advanceQuest("q_deal", 1)
                             addXp(40)
                             statusBanner = "💰 Продано «${vis.artifact.name}» за $price 🪙!"
@@ -1101,6 +1132,7 @@ fun GalacticPawnshopGameScreen() {
                         }
                     }
                     showBargainDialog = false
+                    activeVisitorShowcaseUid = null
                     spawnNextVisitor()
                 },
                 onSubmitCounterOffer = { proposed ->
@@ -1115,14 +1147,18 @@ fun GalacticPawnshopGameScreen() {
                                         spec = vis.artifact,
                                         condition = vis.artifactCondition,
                                         purchasePrice = res.finalPrice,
-                                        isOnShowcase = false
+                                        isRestored = false
                                     )
                                 )
                                 statusBanner = "🤝 Сторговались! Куплено за ${res.finalPrice} 🪙."
                             }
                             TradeMode.SELL_TO_CUSTOMER -> {
                                 addCredits(res.finalPrice)
-                                vis.showcaseItemUid?.let { uid -> inventory.removeAll { it.uid == uid } }
+                                showcaseUid?.let { uid ->
+                                    inventory.removeAll { it.uid == uid }
+                                    showcaseUids.remove(uid)
+                                    showcasePrices.remove(uid)
+                                }
                                 advanceQuest("q_deal", 1)
                                 addXp(45)
                                 statusBanner = "💰 Сторговались! Продано за ${res.finalPrice} 🪙!"
@@ -1135,38 +1171,40 @@ fun GalacticPawnshopGameScreen() {
                             }
                         }
                         showBargainDialog = false
+                        activeVisitorShowcaseUid = null
                         spawnNextVisitor()
                     } else if (res.triggerPolice) {
-                        // Сильно завысили цену выше средней рыночной -> клиент вызвал полицию!
                         showBargainDialog = false
                         policeRaid = PoliceRaidEvent(
                             reason = "Покупатель пожаловался на спекуляцию! Цена значительно выше средней рыночной (${vis.fairPrice} 🪙).",
                             fineAmount = (vis.fairPrice * 0.45f).roundToInt().coerceAtLeast(140),
-                            confiscateItemUid = vis.showcaseItemUid,
+                            confiscateItemUid = showcaseUid,
                             confiscateItemName = vis.artifact.name
                         )
+                        activeVisitorShowcaseUid = null
                         spawnNextVisitor()
                     } else if (res.walkedAway) {
                         statusBanner = "😒 ${vis.customer.name}: «${res.reply}»"
                         showBargainDialog = false
+                        activeVisitorShowcaseUid = null
                         spawnNextVisitor()
                     } else {
                         activeVisitor = vis.copy(
                             counterOffer = res.finalPrice,
                             roundsLeft = (vis.roundsLeft - 1).coerceAtLeast(0),
                             mood = res.newMood,
-                            dialogueLine = res.reply
+                            lastMessage = res.reply
                         )
                     }
                 },
                 onRejectVisitor = {
                     showBargainDialog = false
+                    activeVisitorShowcaseUid = null
                     spawnNextVisitor()
                 }
             )
         }
 
-        // ==================== ДИАЛОГ СВАЛКИ (01:00 -> ОХРАНА) ====================
         if (showJunkyardDialog) {
             JunkyardTimedMinigameDialog(
                 location = currentLocation,
@@ -1182,7 +1220,7 @@ fun GalacticPawnshopGameScreen() {
                             spec = art,
                             condition = 0.32f,
                             purchasePrice = 0,
-                            isOnShowcase = false
+                            isRestored = false
                         )
                     )
                     advanceQuest("q_junk", 1)
@@ -1199,7 +1237,6 @@ fun GalacticPawnshopGameScreen() {
             )
         }
 
-        // ==================== ДИАЛОГ ПОЛИЦИИ ====================
         policeRaid?.let { raid ->
             PoliceRaidDialog(
                 raid = raid,
@@ -1208,7 +1245,11 @@ fun GalacticPawnshopGameScreen() {
                     addCredits(-raid.fineAmount)
                     reputation = (reputation - raid.reputationPenalty).coerceAtLeast(0)
                     prefs.reputation = reputation
-                    raid.confiscateItemUid?.let { uid -> inventory.removeAll { it.uid == uid } }
+                    raid.confiscateItemUid?.let { uid ->
+                        inventory.removeAll { it.uid == uid }
+                        showcaseUids.remove(uid)
+                        showcasePrices.remove(uid)
+                    }
                     policeRaid = null
                     statusBanner = "🚨 Штраф ${raid.fineAmount} 🪙 оплачен. Репутация снижена."
                 },
@@ -1219,7 +1260,6 @@ fun GalacticPawnshopGameScreen() {
             )
         }
 
-        // ==================== ДИАЛОГ УЛУЧШЕНИЙ И КОНТРАКТОВ ====================
         if (showUpgradesDialog) {
             UpgradesAndQuestsDialog(
                 credits = credits,
@@ -1271,7 +1311,6 @@ fun GalacticPawnshopGameScreen() {
             )
         }
 
-        // ==================== ДИАЛОГ НОВОГО СЕКТОРА ====================
         if (showCreateLocDialog) {
             CreateCustomLocationDialog(
                 onDismiss = { showCreateLocDialog = false },
@@ -1285,3 +1324,4 @@ fun GalacticPawnshopGameScreen() {
         }
     }
 }
+```[cite: 54, 55, 56]
