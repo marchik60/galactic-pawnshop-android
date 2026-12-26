@@ -15,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -568,10 +567,12 @@ fun CreateCustomLocationDialog(
                 Button(
                     onClick = {
                         val (_, bgs, accent) = themes[selectedTheme]
+                        val resolvedTitle = title.ifBlank { "Новый Сектор" }
                         onCreate(
                             LocationSpec(
                                 id = LocationId.CUSTOM,
-                                title = title.ifBlank { "Новый Сектор" },
+                                name = resolvedTitle,
+                                title = resolvedTitle,
                                 subtitle = subtitle.ifBlank { "Частный филиал" },
                                 unlockCost = 0,
                                 shopBg = bgs.first,
