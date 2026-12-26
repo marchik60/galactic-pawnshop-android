@@ -138,16 +138,17 @@ private fun UnifiedBiomeUniqueStage(
 
     val spec = remember(item.uid, item.activeDamage, locationId) {
         val fakeArtifact = ArtifactSpec(
-            id = item.spec.id,
+            id = item.artifact.id,
+            name = item.artifact.name,
+            lore = item.artifact.lore,
+            baseValue = item.artifact.baseValue,
+            rarity = item.artifact.rarity,
             locationId = locationId,
-            name = item.spec.name,
-            lore = item.spec.lore,
-            drawableName = item.spec.drawableName,
-            rarity = item.spec.rarity,
-            baseValue = item.spec.baseValue,
+            drawableName = item.artifact.drawableName,
             primaryDamage = item.activeDamage,
             secondaryDamage = item.activeDamage,
-            minigameId = item.spec.minigameId
+            junkyardOnly = item.artifact.junkyardOnly,
+            minigameId = item.artifact.minigameId
         )
         MinigameRegistry.forArtifact(fakeArtifact, item.activeDamage, prefs)
     }
