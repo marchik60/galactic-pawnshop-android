@@ -63,68 +63,52 @@ data class DailyQuest(
 )
 
 val EconomyBalance.builtInLocations: List<LocationSpec>
-    get() = listOf(
-        LocationSpec(
-            id = LocationId.SPACE,
-            name = "Орбитальный сектор",
-            title = "Орбитальный сектор",
-            subtitle = "Станция контрабандистов и дроидов",
-            unlockCost = 0,
-            regularBgs = listOf("bg_space_pawnshop", "bg_space_workshop"),
-            shopBg = "bg_space_pawnshop",
-            workshopBg = "bg_space_workshop",
-            junkyardBg = "bg_space_junkyard",
-            junkyardTitle = "Орбитальный отвал",
-            guardTitle = "Дрон-патруль",
-            guardDrawable = "guard_space_drone",
-            accentColorHex = 0xFF00E5FF,
-            secondaryColorHex = 0xFFFFB300,
-            isBuiltIn = true
-        ),
-        LocationSpec(
-            id = LocationId.SEA,
-            name = "Глубоководный купол",
-            title = "Глубоководный купол",
-            subtitle = "Затонувшие архивы и батискафы",
-            unlockCost = 1200,
-            regularBgs = listOf("bg_sea_pawnshop", "bg_sea_workshop"),
-            shopBg = "bg_sea_pawnshop",
-            workshopBg = "bg_sea_workshop",
-            junkyardBg = "bg_sea_junkyard",
-            junkyardTitle = "Бездный отвал",
-            guardTitle = "Гидро-страж",
-            guardDrawable = "guard_sea_drone",
-            accentColorHex = 0xFF18FFFF,
-            secondaryColorHex = 0xFF69F0AE,
-            isBuiltIn = true
-        ),
-        LocationSpec(
-            id = LocationId.WINTER,
-            name = "Полярная станция",
-            title = "Полярная станция",
-            subtitle = "Крио-хранилище и часовые башни",
-            unlockCost = 2500,
-            regularBgs = listOf("bg_winter_pawnshop", "bg_winter_workshop"),
-            shopBg = "bg_winter_pawnshop",
-            workshopBg = "bg_winter_workshop",
-            junkyardBg = "bg_winter_junkyard",
-            junkyardTitle = "Ледяной отвал",
-            guardTitle = "Крио-патруль",
-            guardDrawable = "guard_winter_drone",
-            accentColorHex = 0xFF80D8FF,
-            secondaryColorHex = 0xFFFFD54F,
-            isBuiltIn = true
-        )
-    )
+    get() = GameCatalog.locations.filterNot { it.isLocked }
 
-fun EconomyBalance.customersFor(locationId: LocationId): List<CustomerSpec> =
-    GameCatalog.clientsForLocation(locationId)
+fun EconomyBalance.customersFor(locationId: LocationId): List<CustomerSpec> = when (locationId) {
+    LocationId.SPACE -> GameCatalog.spaceClients
+    LocationId.SEA -> GameCatalog.seaClients
+    LocationId.WINTER -> GameCatalog.winterClients
+    else -> GameCatalog.allClients
+}
 
 val CustomerSpec.role: String get() = title
 val CustomerSpec.dialogueLine: String get() = greeting
+
 val ItemRarity.icon: String
     get() = when (this) {
         ItemRarity.COMMON -> "⚪"
         ItemRarity.RARE -> "💠"
         ItemRarity.LEGENDARY -> "👑"
     }
+
+val DealMood.colorHex: Long
+    get() = when (this) {
+        DealMood.DELIGHTED -> 0xFF00E676
+        DealMood.FRIENDLY -> 0xFF69F0AE
+        DealMood.NEUTRAL -> 0xFF00E5FF
+        DealMood.ANNOYED -> 0xFFFFB300
+        DealMood.FURIOUS -> 0xFFFF5252
+    }
+
+val DealMood.icon: String
+    get() = when (this) {
+        DealMood.DELIGHTED -> "🤩"
+        DealMood.FRIENDLY -> "🙂"
+        DealMood.NEUTRAL -> "😐"
+        DealMood.ANNOYED -> "😒"
+        DealMood.FURIOUS -> "😡"
+    }
+
+val DealMood.title: String
+    get() = when (this) {
+        DealMood.DELIGHTED -> "В восторге"
+        DealMood.FRIENDLY -> "Расположен"
+        DealMood.NEUTRAL -> "Нейтрально"
+        DealMood.ANNOYED -> "Раздражён"
+        DealMood.FURIOUS -> "В ярости"
+    }
+
+val ActiveVisitor.artifact: ArtifactSpec get() = item.artifact
+val ActiveVisitor.artifactCondition: Float get() = (item.conditionPercent / 100f).coerceIn(0f, 1f)
+val ActiveVisitor.dialogueLine: String get() = lastMessage
