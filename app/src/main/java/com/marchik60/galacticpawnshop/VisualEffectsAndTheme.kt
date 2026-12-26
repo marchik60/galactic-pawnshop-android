@@ -1,7 +1,9 @@
 package com.marchik60.galacticpawnshop
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +26,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -34,6 +39,35 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+
+@SuppressLint("DiscouragedApi")
+@Composable
+fun rememberDrawableRes(name: String, fallbackName: String = "ic_launcher_foreground"): Int {
+    val context = LocalContext.current
+    return remember(name, fallbackName) {
+        val clean = name.substringBeforeLast(".")
+        val id = context.resources.getIdentifier(clean, "drawable", context.packageName)
+        if (id != 0) id else {
+            val fb = context.resources.getIdentifier(fallbackName, "drawable", context.packageName)
+            if (fb != 0) fb else android.R.drawable.ic_menu_gallery
+        }
+    }
+}
+
+@Composable
+fun ArtifactThumbnail(
+    drawableName: String,
+    size: Int = 48,
+    modifier: Modifier = Modifier
+) {
+    val resId = rememberDrawableRes(drawableName)
+    Image(
+        painter = painterResource(id = resId),
+        contentDescription = drawableName,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size.dp)
+    )
+}
 
 data class VisualJuiceBurst(
     val id: Long,
@@ -347,12 +381,6 @@ fun HoloShowcaseCapsule(
     }
 }
 
-/**
- * Тематические визуальные эффекты каждого сектора:
- * - SEA: подводные лучи света (каустики) + пузырьки воздуха
- * - WINTER: полярное северное сияние + метель из снежинок
- * - SPACE: голографическое орбитальное кольцо + звёздный дрейф
- */
 @Composable
 fun AmbientLocationOverlay(
     locationId: LocationId,
@@ -508,9 +536,6 @@ fun AmbientLocationOverlay(
     }
 }
 
-/**
- * Яркий, заметный неоновый таймер заказа с тревожной пульсацией
- */
 @Composable
 fun NeonCountdownBadge(
     remainingSec: Int,
