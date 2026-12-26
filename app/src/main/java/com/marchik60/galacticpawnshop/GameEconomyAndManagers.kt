@@ -1,9 +1,6 @@
 package com.marchik60.galacticpawnshop
 
 import android.content.Context
-import android.content.SharedPreferences
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -177,132 +174,10 @@ data class CounterResult(
 
 object AdMediationStub {
     fun showRewardedAd(
-        context: android.content.Context,
+        context: Context,
         placement: String,
         onRewardEarned: () -> Unit
     ) {
         onRewardEarned()
-    }
-}
-
-class GamePrefsStorage(context: Context) {
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences("galactic_pawnshop_v5_prefs", Context.MODE_PRIVATE)
-
-    var credits: Int
-        get() = prefs.getInt("credits", EconomyBalance.STARTING_CREDITS)
-        set(v) = prefs.edit().putInt("credits", v.coerceAtLeast(0)).apply()
-
-    var crystals: Int
-        get() = prefs.getInt("crystals", EconomyBalance.STARTING_CRYSTALS)
-        set(v) = prefs.edit().putInt("crystals", v.coerceAtLeast(0)).apply()
-
-    var reputation: Int
-        get() = prefs.getInt("reputation", 50)
-        set(v) = prefs.edit().putInt("reputation", v.coerceIn(0, 100)).apply()
-
-    var xp: Int
-        get() = prefs.getInt("xp", 0)
-        set(v) = prefs.edit().putInt("xp", v.coerceAtLeast(0)).apply()
-
-    var activeLocationId: LocationId
-        get() = LocationId.entries.firstOrNull { it.code == prefs.getString("active_loc", "space") }
-            ?: LocationId.SPACE
-        set(v) = prefs.edit().putString("active_loc", v.code).apply()
-
-    var unlockedLocations: Set<LocationId>
-        get() {
-            val saved = prefs.getStringSet("unlocked_locs", setOf("space")) ?: setOf("space")
-            return saved.mapNotNull { code -> LocationId.entries.firstOrNull { it.code == code } }
-                .toSet()
-                .ifEmpty { setOf(LocationId.SPACE) }
-        }
-        set(v) = prefs.edit().putStringSet("unlocked_locs", v.map { it.code }.toSet()).apply()
-
-    var recentMinigameIds: List<String>
-        get() = prefs.getString("recent_mg_ids", "")
-            ?.split(",")
-            ?.filter { it.isNotBlank() }
-            ?: emptyList()
-        set(v) = prefs.edit().putString("recent_mg_ids", v.takeLast(8).joinToString(",")).apply()
-
-    var recentScavengeIds: List<String>
-        get() = prefs.getString("recent_scav_ids", "")
-            ?.split(",")
-            ?.filter { it.isNotBlank() }
-            ?: emptyList()
-        set(v) = prefs.edit().putString("recent_scav_ids", v.takeLast(8).joinToString(",")).apply()
-
-    var totalRepairsDone: Int
-        get() = prefs.getInt("stat_repairs", 0)
-        set(v) = prefs.edit().putInt("stat_repairs", v).apply()
-
-    var totalDealsDone: Int
-        get() = prefs.getInt("stat_deals", 0)
-        set(v) = prefs.edit().putInt("stat_deals", v).apply()
-
-    var totalJunkyardRuns: Int
-        get() = prefs.getInt("stat_junkyard", 0)
-        set(v) = prefs.edit().putInt("stat_junkyard", v).apply()
-
-    fun loadUpgrades(): UpgradeState = UpgradeState(
-        workshopLevel = prefs.getInt("upg_workshop", 1),
-        showcaseSlots = prefs.getInt("upg_showcase", 3),
-        scannerLevel = prefs.getInt("upg_scanner", 1),
-        charismaLevel = prefs.getInt("upg_charisma", 1),
-        securityLevel = prefs.getInt("upg_security", 1)
-    )
-
-    fun saveUpgrades(state: UpgradeState) {
-        prefs.edit()
-            .putInt("upg_workshop", state.workshopLevel)
-            .putInt("upg_showcase", state.showcaseSlots)
-            .putInt("upg_scanner", state.scannerLevel)
-            .putInt("upg_charisma", state.charismaLevel)
-            .putInt("upg_security", state.securityLevel)
-            .apply()
-    }
-
-    fun loadCustomLocations(): List<LocationSpec> {
-        val raw = prefs.getString("custom_locations_json", "[]") ?: "[]"
-        return runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).map { idx ->
-                val o = arr.getJSONObject(idx)
-                LocationSpec(
-                    id = LocationId.CUSTOM,
-                    title = o.optString("title", "Сектор #${idx + 1}"),
-                    subtitle = o.optString("subtitle", "Пользовательская точка"),
-                    unlockCost = 0,
-                    shopBg = o.optString("shopBg", "bg_space_pawnshop"),
-                    workshopBg = o.optString("workshopBg", "bg_space_workshop"),
-                    junkyardBg = o.optString("junkyardBg", "bg_space_junkyard"),
-                    junkyardTitle = o.optString("junkyardTitle", "Орбитальный отвал"),
-                    guardTitle = o.optString("guardTitle", "Дрон-патруль"),
-                    guardDrawable = "guard_space_drone",
-                    accentColorHex = o.optLong("accent", 0xFF00E5FF),
-                    secondaryColorHex = o.optLong("secondary", 0xFFFFB300),
-                    isBuiltIn = false
-                )
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    fun saveCustomLocations(list: List<LocationSpec>) {
-        val arr = JSONArray()
-        list.forEach { loc ->
-            arr.put(JSONObject().apply {
-                put("title", loc.title)
-                put("subtitle", loc.subtitle)
-                put("shopBg", loc.shopBg)
-                put("workshopBg", loc.workshopBg)
-                put("junkyardBg", loc.junkyardBg)
-                put("junkyardTitle", loc.junkyardTitle)
-                put("guardTitle", loc.guardTitle)
-                put("accent", loc.accentColorHex)
-                put("secondary", loc.secondaryColorHex)
-            })
-        }
-        prefs.edit().putString("custom_locations_json", arr.toString()).apply()
     }
 }
