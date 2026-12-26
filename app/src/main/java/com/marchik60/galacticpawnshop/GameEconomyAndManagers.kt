@@ -1,489 +1,308 @@
 package com.marchik60.galacticpawnshop
 
 import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.sin
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
-enum class MainTab {
-    SHOP, WORKSHOP, TOOLS
-}
-
-data class FloatingRewardEvent(
-    val id: Long,
-    val text: String,
-    val color: Color
-)
-
-enum class PoliceViolationReason(val title: String, val description: String) {
-    HACK_JOB_REPORT(
-        "ЖАЛОБА НА КУСТАРНЫЙ РЕМОНТ",
-        "Покупатель обнаружил халтурную пайку в артефакте и вызвал патруль сектора!"
-    ),
-    CONTRABAND_SCAN(
-        "ТРЕВОГА ПЕРИМЕТРА СВАЛКИ",
-        "Охранный дроид передал ваши координаты галактической полиции!"
-    ),
-    BUYER_RAGE_CALL(
-        "ДОНОС НЕДОВОЛЬНОГО КЛИЕНТА",
-        "Разгневанный посетитель обвинил лавку в мошенничестве с ценами!"
-    )
-}
-
 object EconomyBalance {
-    const val MAX_OFFLINE_SECONDS = 3600L
-    const val ENERGY_COST_PER_CR = 45
-    const val ENERGY_CRYSTAL_REFILL_COST = 3
-    const val MAX_DAILY_CRYSTAL_ADS = 5
-    const val CRYSTALS_PER_AD = 4
-    const val VIP_CRYSTAL_COST = 35
-    const val VIP_BONUS_CREDITS = 1500
-    const val VIP_BONUS_CRYSTALS = 10
-    const val GUARD_BRIBE_CREDITS = 180
-    const val POLICE_BRIBE_CREDITS = 320
-    const val POLICE_BRIBE_CRYSTALS = 6
+    const val STARTING_CREDITS = 850
+    const val STARTING_CRYSTALS = 15
+    const val GUARD_BRIBE_CREDITS = 140
+    const val MAX_BARGAIN_ROUNDS = 3
 
-    fun expNeededForLevel(level: Int): Int = 100 + (level - 1) * 65
-    fun getMaxWarehouseSlots(isVip: Boolean): Int = if (isVip) 24 else 12
-    fun getMaxShopListings(isVip: Boolean): Int = if (isVip) 8 else 4
-    fun getMaxVisitors(isVip: Boolean): Int = if (isVip) 4 else 3
-
-    fun estimateArtifactValue(item: RepairItemInstance): Int {
-        val base = item.artifact.baseValue
-        val condFactor = 0.35f + (item.conditionPercent / 100f) * 0.85f
-        val hackPenalty = if (item.usedHackJob) 0.72f else 1.0f
-        return (base * condFactor * hackPenalty).toInt().coerceAtLeast(25)
+    fun calculateMarketPrice(spec: ArtifactSpec, condition: Float, scannerLevel: Int = 1): Int {
+        val condFactor = 0.45f + condition.coerceIn(0f, 1f) * 1.15f
+        val scannerBonus = 1.0f + (scannerLevel - 1) * 0.04f
+        return (spec.baseValue * spec.rarity.multiplier * condFactor * scannerBonus)
+            .roundToInt()
+            .coerceAtLeast(30)
     }
 
-    fun getBuyerAskTolerance(trait: String, isVip: Boolean): Float {
-        val base = when (trait) {
-            "Щедрый" -> 1.38f
-            "Честный" -> 1.26f
-            "Обычный" -> 1.18f
-            "Подозрительный" -> 1.12f
-            "Скупой" -> 1.06f
-            else -> 1.18f
+    fun calculateRepairCost(spec: ArtifactSpec, condition: Float, workshopLevel: Int): Int {
+        val missing = (1f - condition.coerceIn(0f, 1f)).coerceAtLeast(0.05f)
+        val raw = spec.baseValue * 0.24f * missing * spec.rarity.multiplier
+        val discount = (1.0f - (workshopLevel - 1) * 0.06f).coerceIn(0.6f, 1.0f)
+        return (raw * discount).roundToInt().coerceAtLeast(15)
+    }
+
+    fun calculateInitialOffer(
+        mode: TradeMode,
+        fairPrice: Int,
+        customer: CustomerSpec,
+        charismaLevel: Int
+    ): Int {
+        val charismaShift = (charismaLevel - 1) * 0.03f
+        return when (mode) {
+            TradeMode.BUY_FROM_CUSTOMER -> {
+                val askMult = (1.18f - (customer.generosity - 1.0f) * 0.25f - charismaShift).coerceIn(0.85f, 1.38f)
+                (fairPrice * askMult).roundToInt().coerceAtLeast(20)
+            }
+            TradeMode.SELL_TO_CUSTOMER -> {
+                val bidMult = (0.86f + (customer.generosity - 1.0f) * 0.22f + charismaShift).coerceIn(0.72f, 1.15f)
+                (fairPrice * bidMult).roundToInt().coerceAtLeast(25)
+            }
+            TradeMode.CLIENT_REPAIR_ORDER -> {
+                val rewardMult = (1.12f + (customer.generosity - 1.0f) * 0.20f + charismaShift).coerceIn(0.95f, 1.45f)
+                (fairPrice * rewardMult).roundToInt().coerceAtLeast(45)
+            }
         }
-        return if (isVip) base + 0.12f else base
+    }
+
+    fun evaluateCounterOffer(
+        visitor: ActiveVisitor,
+        playerProposedPrice: Int,
+        charismaLevel: Int
+    ): CounterResult {
+        val fair = visitor.fairPrice.coerceAtLeast(1)
+        val proposed = playerProposedPrice.coerceAtLeast(1)
+        val ratio = proposed.toFloat() / fair.toFloat()
+        val charismaBonus = (charismaLevel - 1) * 0.03f
+
+        return when (visitor.mode) {
+            TradeMode.BUY_FROM_CUSTOMER -> {
+                val minAcceptableRatio = (0.76f - charismaBonus).coerceIn(0.62f, 0.85f)
+                when {
+                    ratio >= 0.94f -> CounterResult(
+                        accepted = true,
+                        finalPrice = proposed,
+                        newMood = DealMood.DELIGHTED,
+                        reply = "Отличная цена! Беру кредиты, артефакт ваш!",
+                        triggerPolice = false
+                    )
+                    ratio >= minAcceptableRatio -> {
+                        val acceptedNow = Random.nextFloat() < (0.55f + charismaBonus)
+                        if (acceptedNow) {
+                            CounterResult(
+                                accepted = true,
+                                finalPrice = proposed,
+                                newMood = DealMood.FRIENDLY,
+                                reply = "Ладно, убедили! По рукам за $proposed 🪙.",
+                                triggerPolice = false
+                            )
+                        } else {
+                            val mid = ((proposed + visitor.counterOffer) / 2f).roundToInt()
+                            CounterResult(
+                                accepted = false,
+                                finalPrice = mid,
+                                newMood = DealMood.NEUTRAL,
+                                reply = "Маловато... Давайте сойдёмся на $mid 🪙?",
+                                triggerPolice = false
+                            )
+                        }
+                    }
+                    else -> {
+                        val stepDown = (visitor.counterOffer * 0.94f).roundToInt().coerceAtLeast((fair * 0.80f).roundToInt())
+                        val roundsOut = visitor.roundsLeft <= 1
+                        CounterResult(
+                            accepted = false,
+                            finalPrice = stepDown,
+                            newMood = if (roundsOut) DealMood.FURIOUS else DealMood.ANNOYED,
+                            reply = if (roundsOut) "Вы издеваетесь?! Я ухожу!" else "Слишком дёшево! Минимум $stepDown 🪙.",
+                            walkedAway = roundsOut,
+                            triggerPolice = false
+                        )
+                    }
+                }
+            }
+
+            TradeMode.SELL_TO_CUSTOMER,
+            TradeMode.CLIENT_REPAIR_ORDER -> {
+                val maxFairRatio = (1.28f + charismaBonus + (visitor.customer.generosity - 1.0f) * 0.25f)
+                val scamRatio = (1.42f + charismaBonus)
+
+                when {
+                    ratio <= 1.08f -> CounterResult(
+                        accepted = true,
+                        finalPrice = proposed,
+                        newMood = DealMood.DELIGHTED,
+                        reply = "Честная рыночная цена! Оплачиваю $proposed 🪙 с удовольствием!",
+                        triggerPolice = false
+                    )
+                    ratio <= maxFairRatio -> {
+                        val chance = (0.68f - (ratio - 1.08f) * 1.4f + charismaBonus).coerceIn(0.25f, 0.85f)
+                        if (Random.nextFloat() < chance) {
+                            CounterResult(
+                                accepted = true,
+                                finalPrice = proposed,
+                                newMood = DealMood.FRIENDLY,
+                                reply = "Дороговато, но работа блестящая. Договорились за $proposed 🪙!",
+                                triggerPolice = false
+                            )
+                        } else {
+                            val mid = ((proposed + visitor.counterOffer) / 2f).roundToInt()
+                            CounterResult(
+                                accepted = false,
+                                finalPrice = mid,
+                                newMood = DealMood.ANNOYED,
+                                reply = "Выше рынка! Максимум готов отдать $mid 🪙.",
+                                walkedAway = visitor.roundsLeft <= 1,
+                                triggerPolice = visitor.roundsLeft <= 1 && ratio > scamRatio
+                            )
+                        }
+                    }
+                    else -> {
+                        val isScam = ratio >= scamRatio
+                        val roundsOut = visitor.roundsLeft <= 1
+                        val politeCap = (fair * 1.15f).roundToInt()
+                        CounterResult(
+                            accepted = false,
+                            finalPrice = politeCap,
+                            newMood = DealMood.FURIOUS,
+                            reply = if (isScam) {
+                                "Это грабёж! Цена в полтора раза выше средней рыночной ($fair 🪙)! Вызываю патруль!"
+                            } else {
+                                "Слишком завышено! Средняя цена по сектору $fair 🪙. Дам максимум $politeCap 🪙."
+                            },
+                            walkedAway = roundsOut || isScam,
+                            triggerPolice = isScam
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-data class DailyRewardState(
-    val adsWatchedToday: Int = 0
+data class CounterResult(
+    val accepted: Boolean,
+    val finalPrice: Int,
+    val newMood: DealMood,
+    val reply: String,
+    val walkedAway: Boolean = false,
+    val triggerPolice: Boolean = false
 )
-
-class DailyRewardManager(context: Context) {
-    private val prefs = context.getSharedPreferences("galactic_daily_v7", Context.MODE_PRIVATE)
-
-    fun getState(): DailyRewardState {
-        val dayKey = System.currentTimeMillis() / 86_400_000L
-        val savedDay = prefs.getLong("day_key", -1L)
-        if (savedDay != dayKey) {
-            prefs.edit().putLong("day_key", dayKey).putInt("ads_count", 0).apply()
-            return DailyRewardState(0)
-        }
-        return DailyRewardState(prefs.getInt("ads_count", 0))
-    }
-
-    fun recordAdWatched(): DailyRewardState {
-        val cur = getState()
-        val next = cur.adsWatchedToday + 1
-        prefs.edit().putInt("ads_count", next).apply()
-        return DailyRewardState(next)
-    }
-}
-
-class SoundFeedbackHelper {
-    private var toneGen: ToneGenerator? = try {
-        ToneGenerator(AudioManager.STREAM_MUSIC, 65)
-    } catch (_: Exception) {
-        null
-    }
-
-    fun playCoin(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGen?.startTone(ToneGenerator.TONE_PROP_ACK, 90)
-        } catch (_: Exception) {}
-    }
-
-    fun playSuccess(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP2, 140)
-        } catch (_: Exception) {}
-    }
-
-    fun playAlarm(enabled: Boolean) {
-        if (!enabled) return
-        try {
-            toneGen?.startTone(ToneGenerator.TONE_CDMA_ABBR_ALERT, 260)
-        } catch (_: Exception) {}
-    }
-
-    fun release() {
-        try {
-            toneGen?.release()
-        } catch (_: Exception) {}
-        toneGen = null
-    }
-}
 
 object AdMediationStub {
-    fun showRewardedAd(context: Context, placement: String, onRewarded: () -> Unit) {
-        onRewarded()
-    }
-
-    fun showInterstitialIfReady(context: Context, placement: String, onShowStubDialog: () -> Unit) {
-        onShowStubDialog()
-    }
-}
-
-@Composable
-fun rememberDrawableRes(name: String): Int {
-    val context = LocalContext.current
-    return remember(name) {
-        if (name.isBlank()) 0
-        else context.resources.getIdentifier(name, "drawable", context.packageName)
-    }
-}
-
-fun getLocationCardDrawable(locationId: LocationId): String = when (locationId) {
-    LocationId.SPACE -> "loc_card_space"
-    LocationId.SEA -> "loc_card_sea"
-    LocationId.WINTER -> "loc_card_winter"
-    LocationId.MAGIC -> "loc_card_magic"
-    LocationId.TIME -> "loc_card_magic"
-}
-
-fun getTransitionBgDrawable(locationId: LocationId): String = when (locationId) {
-    LocationId.SEA -> "transition_bg_sea"
-    LocationId.WINTER -> "transition_bg_winter"
-    else -> "transition_bg_space"
-}
-
-@Composable
-fun AnimatedSectorBackground(
-    bgName: String,
-    locationId: LocationId,
-    isAnimatedBg: Boolean = true
-) {
-    val bgRes = rememberDrawableRes(bgName)
-    val inf = rememberInfiniteTransition(label = "bg_pan")
-    val pan by inf.animateFloat(
-        initialValue = 1.02f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bg_zoom"
-    )
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (bgRes != 0) {
-            Image(
-                painter = painterResource(id = bgRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scale = if (isAnimatedBg) pan else 1.02f
-                        scaleX = scale
-                        scaleY = scale
-                    }
-            )
-        } else {
-            val grad = when (locationId) {
-                LocationId.SEA -> listOf(Color(0xFF04263B), Color(0xFF020D17))
-                LocationId.WINTER -> listOf(Color(0xFF102A4A), Color(0xFF060E1C))
-                else -> listOf(Color(0xFF0D1836), Color(0xFF050812))
-            }
-            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(grad)))
-        }
-
-        // Облегчённое затемнение, чтобы интерьер лавки оставался максимально ярким и читаемым
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF040914).copy(alpha = 0.28f),
-                            Color(0xFF040914).copy(alpha = 0.14f),
-                            Color(0xFF040914).copy(alpha = 0.56f)
-                        )
-                    )
-                )
-        )
-
-        AmbientLocationOverlay(locationId = locationId, isAnimatedBg = isAnimatedBg)
-    }
-}
-
-/**
- * Кинематографическая посадка ракеты на площадку нового сектора
- */
-@Composable
-fun SectorTransitionOverlay(
-    targetLocation: LocationSpec,
-    onFinished: () -> Unit
-) {
-    val strings = LocalGameStrings.current
-    val bgRes = rememberDrawableRes(getTransitionBgDrawable(targetLocation.id))
-    val rocketRes = rememberDrawableRes("transition_rocket")
-    val winterFrontRes = rememberDrawableRes("transition_winter_front")
-
-    val progress = remember { Animatable(0f) }
-    val inf = rememberInfiniteTransition(label = "rocket_landing")
-    val engineFlicker by inf.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(tween(80, easing = LinearEasing), RepeatMode.Reverse),
-        label = "flame"
-    )
-    val microShake by inf.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(110, easing = LinearEasing), RepeatMode.Reverse),
-        label = "shake"
-    )
-
-    val streamParticles = remember {
-        List(30) {
-            Triple(Random.nextFloat(), Random.nextFloat(), 2f + Random.nextFloat() * 4.5f)
-        }
-    }
-
-    LaunchedEffect(targetLocation.id) {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 2500, easing = CubicBezierEasing(0.22f, 0.85f, 0.36f, 1.0f))
-        )
-        delay(220L)
-        onFinished()
-    }
-
-    val p = progress.value
-    val isTouchdown = p >= 0.86f
-    val palette = getSectorPalette(targetLocation.id)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF030712))
+    fun showRewardedAd(
+        context: android.content.Context,
+        placement: String,
+        onRewardEarned: () -> Unit
     ) {
-        if (bgRes != 0) {
-            Image(
-                painter = painterResource(id = bgRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scale = 1.15f - p * 0.11f
-                        scaleX = scale
-                        scaleY = scale
-                        translationY = (1f - p) * -45f
-                    }
-            )
+        onRewardEarned()
+    }
+}
+
+class GamePrefsStorage(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("galactic_pawnshop_v5_prefs", Context.MODE_PRIVATE)
+
+    var credits: Int
+        get() = prefs.getInt("credits", EconomyBalance.STARTING_CREDITS)
+        set(v) = prefs.edit().putInt("credits", v.coerceAtLeast(0)).apply()
+
+    var crystals: Int
+        get() = prefs.getInt("crystals", EconomyBalance.STARTING_CRYSTALS)
+        set(v) = prefs.edit().putInt("crystals", v.coerceAtLeast(0)).apply()
+
+    var reputation: Int
+        get() = prefs.getInt("reputation", 50)
+        set(v) = prefs.edit().putInt("reputation", v.coerceIn(0, 100)).apply()
+
+    var xp: Int
+        get() = prefs.getInt("xp", 0)
+        set(v) = prefs.edit().putInt("xp", v.coerceAtLeast(0)).apply()
+
+    var activeLocationId: LocationId
+        get() = LocationId.entries.firstOrNull { it.code == prefs.getString("active_loc", "space") }
+            ?: LocationId.SPACE
+        set(v) = prefs.edit().putString("active_loc", v.code).apply()
+
+    var unlockedLocations: Set<LocationId>
+        get() {
+            val saved = prefs.getStringSet("unlocked_locs", setOf("space")) ?: setOf("space")
+            return saved.mapNotNull { code -> LocationId.entries.firstOrNull { it.code == code } }
+                .toSet()
+                .ifEmpty { setOf(LocationId.SPACE) }
         }
+        set(v) = prefs.edit().putStringSet("unlocked_locs", v.map { it.code }.toSet()).apply()
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF020610).copy(alpha = 0.48f),
-                            Color.Transparent,
-                            Color(0xFF020610).copy(alpha = 0.82f)
-                        )
-                    )
-                )
-        )
+    var recentMinigameIds: List<String>
+        get() = prefs.getString("recent_mg_ids", "")
+            ?.split(",")
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        set(v) = prefs.edit().putString("recent_mg_ids", v.takeLast(8).joinToString(",")).apply()
 
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+    var recentScavengeIds: List<String>
+        get() = prefs.getString("recent_scav_ids", "")
+            ?.split(",")
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        set(v) = prefs.edit().putString("recent_scav_ids", v.takeLast(8).joinToString(",")).apply()
 
-            val padCenter = Offset(w * 0.5f, h * 0.72f)
-            drawOval(
-                color = palette.primary.copy(alpha = 0.25f + p * 0.45f),
-                topLeft = Offset(padCenter.x - 130f, padCenter.y - 24f),
-                size = Size(260f, 48f),
-                style = Stroke(width = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(22f, 12f), p * 120f))
-            )
-            drawOval(
-                color = palette.gold.copy(alpha = 0.35f),
-                topLeft = Offset(padCenter.x - 82f, padCenter.y - 14f),
-                size = Size(164f, 28f),
-                style = Stroke(width = 2.5f)
-            )
+    var totalRepairsDone: Int
+        get() = prefs.getInt("stat_repairs", 0)
+        set(v) = prefs.edit().putInt("stat_repairs", v).apply()
 
-            val rocketX = w * (0.28f + p * 0.22f) + (if (!isTouchdown) microShake * 3f else 0f)
-            val rocketY = h * (0.12f + p * 0.51f)
+    var totalDealsDone: Int
+        get() = prefs.getInt("stat_deals", 0)
+        set(v) = prefs.edit().putInt("stat_deals", v).apply()
 
-            val thrustPower = (1f - ((p - 0.82f) / 0.18f).coerceIn(0f, 1f))
-            if (thrustPower > 0.05f) {
-                for (i in 1..12) {
-                    val t = i / 12f
-                    val flameY = rocketY + 62f + t * 125f * thrustPower
-                    val flameX = rocketX + sin((p * 30f + i).toDouble()).toFloat() * 7f
-                    val rad = (1f - t) * 20f * engineFlicker * thrustPower
-                    val col = when {
-                        i < 4 -> Color.White
-                        i < 8 -> Color(0xFFFFD54F)
-                        else -> palette.primary
-                    }
-                    drawCircle(
-                        color = col.copy(alpha = (1f - t) * 0.78f),
-                        radius = rad,
-                        center = Offset(flameX, flameY)
-                    )
-                }
-            }
+    var totalJunkyardRuns: Int
+        get() = prefs.getInt("stat_junkyard", 0)
+        set(v) = prefs.edit().putInt("stat_junkyard", v).apply()
 
-            if (p > 0.65f) {
-                val dustP = ((p - 0.65f) / 0.35f).coerceIn(0f, 1f)
-                for (side in listOf(-1f, 1f)) {
-                    for (k in 1..6) {
-                        val spreadX = padCenter.x + side * (35f + dustP * (55f + k * 24f))
-                        val spreadY = padCenter.y - sin(dustP * PI.toFloat()) * (12f + k * 4f)
-                        drawCircle(
-                            color = Color.White.copy(alpha = (1f - dustP * 0.65f) * 0.42f),
-                            radius = 14f + dustP * 22f,
-                            center = Offset(spreadX, spreadY)
-                        )
-                    }
-                }
-            }
+    fun loadUpgrades(): UpgradeState = UpgradeState(
+        workshopLevel = prefs.getInt("upg_workshop", 1),
+        showcaseSlots = prefs.getInt("upg_showcase", 3),
+        scannerLevel = prefs.getInt("upg_scanner", 1),
+        charismaLevel = prefs.getInt("upg_charisma", 1),
+        securityLevel = prefs.getInt("upg_security", 1)
+    )
 
-            streamParticles.forEachIndexed { idx, (sx, sy, rad) ->
-                val px = sx * w
-                val py = (((sy - p * (1.2f + (idx % 3) * 0.3f)) % 1f + 1f) % 1f) * h
-                drawCircle(
-                    color = (if (targetLocation.id == LocationId.WINTER) Color.White else palette.primary).copy(alpha = 0.55f),
-                    radius = rad,
-                    center = Offset(px, py)
-                )
-            }
-        }
+    fun saveUpgrades(state: UpgradeState) {
+        prefs.edit()
+            .putInt("upg_workshop", state.workshopLevel)
+            .putInt("upg_showcase", state.showcaseSlots)
+            .putInt("upg_scanner", state.scannerLevel)
+            .putInt("upg_charisma", state.charismaLevel)
+            .putInt("upg_security", state.securityLevel)
+            .apply()
+    }
 
-        if (rocketRes != 0) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val rocketX = maxWidth * (0.28f + p * 0.22f) - 68.dp
-                val rocketY = maxHeight * (0.08f + p * 0.50f)
-                val tiltAngle = -22f * (1f - (p / 0.82f).coerceIn(0f, 1f))
-
-                Image(
-                    painter = painterResource(id = rocketRes),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .offset(x = rocketX, y = rocketY)
-                        .size(136.dp)
-                        .graphicsLayer {
-                            rotationZ = tiltAngle
-                            translationX = if (!isTouchdown) microShake * 2.5f else 0f
-                        }
+    fun loadCustomLocations(): List<LocationSpec> {
+        val raw = prefs.getString("custom_locations_json", "[]") ?: "[]"
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { idx ->
+                val o = arr.getJSONObject(idx)
+                LocationSpec(
+                    id = LocationId.CUSTOM,
+                    title = o.optString("title", "Сектор #${idx + 1}"),
+                    subtitle = o.optString("subtitle", "Пользовательская точка"),
+                    unlockCost = 0,
+                    shopBg = o.optString("shopBg", "bg_space_pawnshop"),
+                    workshopBg = o.optString("workshopBg", "bg_space_workshop"),
+                    junkyardBg = o.optString("junkyardBg", "bg_space_junkyard"),
+                    junkyardTitle = o.optString("junkyardTitle", "Орбитальный отвал"),
+                    guardTitle = o.optString("guardTitle", "Дрон-патруль"),
+                    guardDrawable = "guard_space_drone",
+                    accentColorHex = o.optLong("accent", 0xFF00E5FF),
+                    secondaryColorHex = o.optLong("secondary", 0xFFFFB300),
+                    isBuiltIn = false
                 )
             }
-        }
+        }.getOrDefault(emptyList())
+    }
 
-        if (targetLocation.id == LocationId.WINTER && winterFrontRes != 0) {
-            Image(
-                painter = painterResource(id = winterFrontRes),
-                contentDescription = null,
-                contentScale = ContentScale.FillWidth,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        translationY = (1f - p) * 70f
-                    }
-            )
+    fun saveCustomLocations(list: List<LocationSpec>) {
+        val arr = JSONArray()
+        list.forEach { loc ->
+            arr.put(JSONObject().apply {
+                put("title", loc.title)
+                put("subtitle", loc.subtitle)
+                put("shopBg", loc.shopBg)
+                put("workshopBg", loc.workshopBg)
+                put("junkyardBg", loc.junkyardBg)
+                put("junkyardTitle", loc.junkyardTitle)
+                put("guardTitle", loc.guardTitle)
+                put("accent", loc.accentColorHex)
+                put("secondary", loc.secondaryColorHex)
+            })
         }
-
-        GlassBevelPanel(
-            accentColor = if (isTouchdown) Color(0xFF69F0AE) else palette.primary,
-            glassTop = palette.glassTop,
-            glassBottom = palette.glassBottom,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .systemBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 20.dp)
-                .fillMaxWidth()
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isTouchdown) strings.landingTouchdown else strings.landingCourse,
-                        color = if (isTouchdown) Color(0xFF69F0AE) else palette.primary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = targetLocation.name,
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Text(
-                        text = targetLocation.subtitle,
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 11.sp
-                    )
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .background(
-                            (if (isTouchdown) Color(0xFF69F0AE) else palette.primary).copy(alpha = 0.22f),
-                            RoundedCornerShape(10.dp)
-                        )
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = if (isTouchdown) "✓ 0 м" else "${((1f - p) * 450).toInt()} м",
-                        color = if (isTouchdown) Color(0xFF69F0AE) else palette.primary,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-        }
+        prefs.edit().putString("custom_locations_json", arr.toString()).apply()
     }
 }
