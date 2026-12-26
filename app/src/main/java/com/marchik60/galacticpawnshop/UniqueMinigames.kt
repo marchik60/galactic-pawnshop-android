@@ -6,7 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -31,16 +30,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.*
 import kotlin.random.Random
 
-/**
- * 24 футуристичные логические и инженерные головоломки — по одной на каждую из 24 игр в локации.
- */
 enum class UniqueMechanicType(val badge: String, val icon: String) {
     M01_ORBIT_RING_LOCK("КВАНТОВЫЙ ШИФР-ДИСК", "🪐"),
     M02_PLASMA_SWEEP("ЭНЕРГО-ШИНА 3×3", "🔌"),
@@ -280,9 +275,6 @@ object MinigameRegistry {
     }
 }
 
-/**
- * Сцена мини-игры со встроенным жёстким таймером 01:00 (60 секунд) и кнопкой пропуска за рекламу.
- */
 @Composable
 fun ArtifactMinigameStage(
     spec: ArtifactMinigameSpec,
@@ -464,9 +456,6 @@ fun ArtifactMinigameStage(
     }
 }
 
-/**
- * Рендерер футуристичных логических головоломок для верстака, ремонта инструментов и свалки.
- */
 @Composable
 fun RenderUniqueMechanicCanvas(
     id: String,
@@ -497,12 +486,9 @@ fun RenderUniqueMechanicCanvas(
         val canvasMod = Modifier.fillMaxSize()
 
         when (mechanic) {
-            // 1. Энерго-шина 3x3 (поворот сегментов цепи от IN слева к OUT справа)
             UniqueMechanicType.M02_PLASMA_SWEEP,
             UniqueMechanicType.M14_BEAM_REFLECTOR,
             UniqueMechanicType.M21_CRYO_LASER_TRACE -> {
-                // Готовый путь через средний ряд с изгибами: (0,1)->(0,0)->(1,0)->(1,1)->(1,2)->(2,2)->(2,1)
-                // Типы плиток: 0 = прямая (гориз/верт), 1 = уголок (90 град)
                 val tileTypes = remember(id) { listOf(1, 0, 1, 1, 1, 0, 1, 1, 1) }
                 val targetRots = remember(id) { listOf(1, 0, 2, 0, 2, 1, 0, 3, 1) }
                 val rots = remember(id) {
@@ -514,10 +500,6 @@ fun RenderUniqueMechanicCanvas(
                             add(r)
                         }
                     }
-                }
-                val solvedCount = (0..8).count { i ->
-                    if (tileTypes[i] == 0) (rots[i] % 2) == (targetRots[i] % 2)
-                    else rots[i] == targetRots[i]
                 }
 
                 Canvas(canvasMod.pointerInput(id, speed) {
@@ -566,7 +548,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 2. Логическая матрица «Инверсия света 3x3» (нажатие инвертирует клетку и ортогональных соседей)
             UniqueMechanicType.M12_GRID_MATRIX_FLIP,
             UniqueMechanicType.M19_SHIELD_HEX_PATCH -> {
                 val grid = remember(id) {
@@ -618,7 +599,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 3. Шифр-матрица памяти (повтор вспыхнувшей последовательности из 4 узлов)
             UniqueMechanicType.M05_CRYSTAL_SHATTER,
             UniqueMechanicType.M24_HARMONIC_CHORD -> {
                 val sequence = remember(id) {
@@ -692,7 +672,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 4. Квантовый шифр-диск (2 концентрических кольца: внутреннее и внешнее)
             UniqueMechanicType.M01_ORBIT_RING_LOCK,
             UniqueMechanicType.M18_PRESSURE_VALVE_TURN -> {
                 val targetOuter = remember(id) { (Random(id.hashCode()).nextFloat() * 260f) + 50f }
@@ -706,11 +685,12 @@ fun RenderUniqueMechanicCanvas(
                 Canvas(canvasMod.pointerInput(id, speed) {
                     detectDragGestures { ch, _ ->
                         ch.consume()
+                        val minDim = minOf(size.width, size.height).toFloat()
                         val dx = ch.position.x - size.width / 2f
                         val dy = ch.position.y - size.height / 2f
                         val dist = hypot(dx, dy)
                         val deg = ((atan2(dy, dx) * 180.0 / PI).toFloat() + 360f) % 360f
-                        if (dist > size.minDimension * 0.25f) outerAngle = deg else innerAngle = deg
+                        if (dist > minDim * 0.25f) outerAngle = deg else innerAngle = deg
 
                         val oOk = abs(((outerAngle - targetOuter + 540f) % 360f) - 180f) < 18f
                         val iOk = abs(((innerAngle - targetInner + 540f) % 360f) - 180f) < 20f
@@ -722,8 +702,9 @@ fun RenderUniqueMechanicCanvas(
                         }
                     }
                 }) {
-                    val rOut = size.minDimension * 0.40f
-                    val rIn = size.minDimension * 0.22f
+                    val minDim = minOf(size.width, size.height)
+                    val rOut = minDim * 0.40f
+                    val rIn = minDim * 0.22f
                     drawCircle(accent.copy(alpha = 0.25f), rOut, style = Stroke(10.dp.toPx()))
                     drawCircle(secondary.copy(alpha = 0.25f), rIn, style = Stroke(9.dp.toPx()))
 
@@ -739,7 +720,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 5. Связанные катушки / перелив реактора (3 связанных канала: сдвиг одного меняет соседний)
             UniqueMechanicType.M16_MAGNETIC_SLIDER,
             UniqueMechanicType.M22_CORE_COOLANT_PUMP -> {
                 val bars = remember(id) { mutableStateListOf(0.22f, 0.78f, 0.30f) }
@@ -781,7 +761,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 6. Соединение парных одноцветных клемм (Мост контактов)
             UniqueMechanicType.M15_MICRO_SOLDER_DOTS,
             UniqueMechanicType.M08_GRAVITY_WELL_PULL -> {
                 val colors = listOf(Color(0xFF00E5FF), Color(0xFFFFD54F), Color(0xFFE040FB))
@@ -834,7 +813,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 7. Векторный маршрут по контрольным узлам
             UniqueMechanicType.M03_VECTOR_LASER_CUT -> {
                 val pts = remember(id) {
                     val r = Random(id.hashCode())
@@ -869,7 +847,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 8. Накачка конденсатора / удержание в зелёном коридоре
             UniqueMechanicType.M04_CAPACITOR_HOLD,
             UniqueMechanicType.M09_SONIC_BUBBLE_POP -> {
                 var hold by remember(id) { mutableStateOf(false) }
@@ -897,7 +874,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 9. Код созвездий по порядку
             UniqueMechanicType.M06_CONSTELLATION_LINK -> {
                 val stars = remember(id) {
                     (0 until 5).map { i ->
@@ -925,7 +901,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 10. Термо-закалка (нагреть и отпустить в пике)
             UniqueMechanicType.M07_THERMAL_QUENCH -> {
                 var heat by remember(id) { mutableFloatStateOf(0.15f) }
                 var hold by remember(id) { mutableStateOf(false) }
@@ -961,7 +936,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 11. Фазовый резонанс волны
             UniqueMechanicType.M10_WAVE_PHASE_TUNE -> {
                 var phase by remember(id) { mutableFloatStateOf(0.18f) }
                 val matched = abs(phase - 0.65f) < 0.09f
@@ -984,7 +958,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 12. Векторный баланс гироскопа
             UniqueMechanicType.M11_GYRO_STABILIZER -> {
                 var dot by remember(id) { mutableStateOf(Offset(0.25f, 0.35f)) }
                 val centered = hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f
@@ -1001,7 +974,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 13. Синхро-импульс маятника / перехват сигнала
             UniqueMechanicType.M13_PENDULUM_TIMING,
             UniqueMechanicType.M20_FREQUENCY_CATCH -> {
                 val pos by rememberInfiniteTransition(label = "pend").animateFloat(
@@ -1022,7 +994,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 14. Триангуляция скрытого маяка
             UniqueMechanicType.M17_RADAR_PING_SWEEP -> {
                 var target by remember(id) { mutableStateOf(Offset(0.72f, 0.42f)) }
                 var ping by remember(id) { mutableStateOf<Offset?>(null) }
@@ -1042,7 +1013,8 @@ fun RenderUniqueMechanicCanvas(
                         }
                     }
                 }) {
-                    drawCircle(accent.copy(alpha = 0.28f), size.minDimension * 0.42f, center, style = Stroke(2.dp.toPx()))
+                    val minDim = minOf(size.width, size.height)
+                    drawCircle(accent.copy(alpha = 0.28f), minDim * 0.42f, center, style = Stroke(2.dp.toPx()))
                     ping?.let { p ->
                         val ringCol = if (lastDist < 0.28f) Color(0xFF69F0AE) else if (lastDist < 0.5f) Color(0xFFFFD54F) else Color(0xFFFF5252)
                         drawCircle(ringCol.copy(alpha = 0.75f), (1f - lastDist.coerceIn(0f, 0.8f)) * 42.dp.toPx(), p, style = Stroke(3.dp.toPx()))
@@ -1050,7 +1022,6 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            // 15. Логика магнитной полярности
             UniqueMechanicType.M23_POLARITY_MATCH -> {
                 val poles = remember(id) { mutableStateListOf(true, false, true, false) }
                 Canvas(canvasMod.pointerInput(id, speed) {
