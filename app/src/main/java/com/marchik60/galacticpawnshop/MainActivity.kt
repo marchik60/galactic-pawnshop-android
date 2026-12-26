@@ -1324,4 +1324,3 @@ fun GalacticPawnshopGameScreen() {
         }
     }
 }
-```[cite: 54, 55, 56]
