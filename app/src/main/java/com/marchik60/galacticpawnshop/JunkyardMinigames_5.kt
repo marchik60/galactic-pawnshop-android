@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,23 +46,22 @@ object JunkyardSceneRotator {
     private const val COOLDOWN_TURNS = 5
     private val inMemoryHistory = ArrayDeque<String>(COOLDOWN_TURNS + 1)
 
-    // 15 уникальных мини-игр свалки с разными интерактивными механиками
     val allScenes: List<JunkyardUniqueScene> = listOf(
-        JunkyardUniqueScene("jk_01", "Взлом кодового шлюза контейнера", "Ржавый док", "Вращайте диск шифра пальцем до зелёной метки отпирания", UniqueMechanicType.M01_ORBIT_RING_LOCK, Color(0xFFFFB300), Color(0xFF00E5FF), 1.15f),
-        JunkyardUniqueScene("jk_02", "Разгребание радиоактивного шлака", "Отвал реакторов", "Водите пальцем по экрану, счищая завалы копоти", UniqueMechanicType.M02_PLASMA_SWEEP, Color(0xFF76FF03), Color(0xFFFFD54F), 1.25f),
+        JunkyardUniqueScene("jk_01", "Квантовый шифр-диск контейнера", "Ржавый док", "Совместите оба кольца замка с зелёным маркером за 01:00", UniqueMechanicType.M01_ORBIT_RING_LOCK, Color(0xFFFFB300), Color(0xFF00E5FF), 1.15f),
+        JunkyardUniqueScene("jk_02", "Перемыкание энерго-шины 3×3", "Отвал реакторов", "Поверните сегменты цепи, соединив питание шлюза", UniqueMechanicType.M02_PLASMA_SWEEP, Color(0xFF76FF03), Color(0xFFFFD54F), 1.25f),
         JunkyardUniqueScene("jk_03", "Резка заклинившего люка", "Кладбище фрегатов", "Проведите плазменный резак по всем точкам сварного шва", UniqueMechanicType.M03_VECTOR_LASER_CUT, Color(0xFFFF5252), Color(0xFFFFEA00), 1.18f),
         JunkyardUniqueScene("jk_04", "Глушение охранного маяка", "Периметр сектора", "Зажмите палец и держите импульс в зелёном окне шкалы", UniqueMechanicType.M04_CAPACITOR_HOLD, Color(0xFF00E5FF), Color(0xFF69F0AE), 1.20f),
-        JunkyardUniqueScene("jk_05", "Раскол застывшей смолы трюма", "Грузовой отсек", "Быстрыми нажатиями разбейте все кристаллы шлака", UniqueMechanicType.M05_CRYSTAL_SHATTER, Color(0xFFFF9100), Color(0xFFFFE57F), 1.25f),
+        JunkyardUniqueScene("jk_05", "Матрица доступа хранилища", "Грузовой отсек", "Запомните вспыхнувшую комбинацию ячеек и повторите её", UniqueMechanicType.M05_CRYSTAL_SHATTER, Color(0xFFFF9100), Color(0xFFFFE57F), 1.25f),
         JunkyardUniqueScene("jk_06", "Обход лазерной сигнализации", "Хранилище конфиската", "Нажимайте на вспыхивающие узлы периметра строго по порядку", UniqueMechanicType.M06_CONSTELLATION_LINK, Color(0xFFE040FB), Color(0xFF00E5FF), 1.20f),
         JunkyardUniqueScene("jk_07", "Прожиг примерзших петель сейфа", "Крио-отвал", "Нагрейте замок горелкой до оранжевой шкалы и резко отпустите", UniqueMechanicType.M07_THERMAL_QUENCH, Color(0xFFFF6E40), Color(0xFF40C4FF), 1.20f),
-        JunkyardUniqueScene("jk_08", "Магнитный вылов из кислотной ямы", "Хим-отстойник", "Перетащите уцелевшие детали в центральный магнитный захват", UniqueMechanicType.M08_GRAVITY_WELL_PULL, Color(0xFF1DE9B6), Color(0xFFFFD54F), 1.25f),
-        JunkyardUniqueScene("jk_09", "Нейтрализация кислотных капсул", "Батарейный могильник", "Зажмите палец на пузырях кислоты до их растворения", UniqueMechanicType.M09_SONIC_BUBBLE_POP, Color(0xFF64FFDA), Color(0xFFFF4081), 1.25f),
+        JunkyardUniqueScene("jk_08", "Коммутация клемм контейнера", "Хим-отстойник", "Соедините попарно одноцветные контакты терминала", UniqueMechanicType.M08_GRAVITY_WELL_PULL, Color(0xFF1DE9B6), Color(0xFFFFD54F), 1.25f),
+        JunkyardUniqueScene("jk_09", "Нейтрализация кислотных капсул", "Батарейный могильник", "Удерживайте заряд в зелёном окне нейтрализатора", UniqueMechanicType.M09_SONIC_BUBBLE_POP, Color(0xFF64FFDA), Color(0xFFFF4081), 1.25f),
         JunkyardUniqueScene("jk_10", "Подбор частоты грузового дрона", "Диспетчерская вышка", "Двигайте палец по горизонтали, совмещая волну перехвата", UniqueMechanicType.M10_WAVE_PHASE_TUNE, Color(0xFF40C4FF), Color(0xFF69F0AE), 1.25f),
         JunkyardUniqueScene("jk_11", "Стабилизация нестабильного ядра", "Аварийный блок", "Удерживайте светящийся индикатор строго в центре кольца", UniqueMechanicType.M11_GYRO_STABILIZER, Color(0xFFFFD54F), Color(0xFFFF5252), 1.20f),
-        JunkyardUniqueScene("jk_12", "Перемыкание щитка погрузчика", "Сортировочный цех", "Нажмите на все обесточенные ячейки распределителя", UniqueMechanicType.M12_GRID_MATRIX_FLIP, Color(0xFF00E676), Color(0xFF00E5FF), 1.30f),
+        JunkyardUniqueScene("jk_12", "Инверсия щитка погрузчика 3×3", "Сортировочный цех", "Зажгите все 9 ячеек распределителя (нажатие меняет соседей)", UniqueMechanicType.M12_GRID_MATRIX_FLIP, Color(0xFF00E676), Color(0xFF00E5FF), 1.30f),
         JunkyardUniqueScene("jk_13", "Отсечка таймера старой мины", "Минный склад", "Тапайте по экрану ровно в момент прохождения зелёной зоны", UniqueMechanicType.M13_PENDULUM_TIMING, Color(0xFFFF1744), Color(0xFFFFD54F), 1.25f),
-        JunkyardUniqueScene("jk_14", "Ослепление камеры патруля", "Пост наблюдения", "Поворачивайте зеркало касаниями, направляя луч в объектив", UniqueMechanicType.M14_BEAM_REFLECTOR, Color(0xFF00E5FF), Color(0xFFE040FB), 1.25f),
-        JunkyardUniqueScene("jk_15", "Стравливание давления баллона", "Топливный терминал", "Круговыми движениями пальца скрутите аварийный вентиль", UniqueMechanicType.M18_PRESSURE_VALVE_TURN, Color(0xFFFFAB40), Color(0xFF00E5FF), 1.20f)
+        JunkyardUniqueScene("jk_14", "Оптический замок камеры патруля", "Пост наблюдения", "Поверните сегменты шины, чтобы замкнуть цепь обхода", UniqueMechanicType.M14_BEAM_REFLECTOR, Color(0xFF00E5FF), Color(0xFFE040FB), 1.25f),
+        JunkyardUniqueScene("jk_15", "Синхронизация катушек шлюза", "Топливный терминал", "Переключайте полюса катушек до полного согласования (+)", UniqueMechanicType.M23_POLARITY_MATCH, Color(0xFFFFAB40), Color(0xFF00E5FF), 1.20f)
     )
 
     fun pickNext(prefs: GamePrefsStorage): JunkyardUniqueScene {
@@ -88,6 +88,7 @@ fun JunkyardTimedMinigameDialog(
     onGuardBribedWithCash: (cost: Int) -> Unit,
     onWatchAdEscapeGuard: () -> Unit
 ) {
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scene = remember { JunkyardSceneRotator.pickNext(prefs) }
     val targetLoot = remember(location.id, level) {
@@ -103,8 +104,6 @@ fun JunkyardTimedMinigameDialog(
         LocationId.SPACE -> ArenaBiome.SPACE
         LocationId.SEA -> ArenaBiome.SEA
         LocationId.WINTER -> ArenaBiome.WINTER
-        LocationId.MAGIC -> ArenaBiome.SPACE
-        LocationId.TIME -> ArenaBiome.WINTER
         else -> ArenaBiome.JUNKYARD
     }
 
@@ -196,7 +195,7 @@ fun JunkyardTimedMinigameDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🛸 ${location.junkyardTitle.uppercase()} //${scene.sectorTag.uppercase()}",
+                                text = "🛸 ${location.junkyardTitle.uppercase()} // ${scene.sectorTag.uppercase()}",
                                 color = scene.accent,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
@@ -257,7 +256,7 @@ fun JunkyardTimedMinigameDialog(
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "ТРЕВОГА! ВАС ПЕРЕХВАТИЛА ОХРАНА!",
+                                text = "ТРЕВОГА! ПРИШЛА ОХРАНА!",
                                 color = Color(0xFFFF5252),
                                 fontWeight = FontWeight.Black,
                                 fontSize = 15.5.sp,
@@ -271,7 +270,7 @@ fun JunkyardTimedMinigameDialog(
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Минута истекла! Патруль заблокировал выход с находкой «${targetLoot.name}».",
+                                text = "1 минута истекла! Патруль заблокировал выход с находкой «${targetLoot.name}».",
                                 color = Color(0xFFCFD8DC),
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center
@@ -419,7 +418,7 @@ fun JunkyardTimedMinigameDialog(
                                     .clip(RoundedCornerShape(5.dp))
                             )
 
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(10.dp))
 
                             RenderUniqueMechanicCanvas(
                                 id = "${scene.id}_${targetLoot.id}",
@@ -428,7 +427,7 @@ fun JunkyardTimedMinigameDialog(
                                 secondary = scene.secondary,
                                 complexity = 5,
                                 speed = scene.speed,
-                                heightDp = 178,
+                                heightDp = 172,
                                 biome = biome,
                                 onProgressDelta = { delta ->
                                     if (!isCompleted && !isCaughtByGuard) {
@@ -440,6 +439,27 @@ fun JunkyardTimedMinigameDialog(
                                     }
                                 }
                             )
+
+                            Spacer(Modifier.height(10.dp))
+
+                            Button(
+                                onClick = {
+                                    AdMediationStub.showRewardedAd(context, "junkyard_skip_${scene.id}") {
+                                        isCompleted = true
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF14274E)),
+                                border = BorderStroke(1.dp, Color(0xFF00E5FF)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(40.dp)
+                            ) {
+                                Text(
+                                    text = "📺 Взломать автоматически за рекламу",
+                                    color = Color(0xFF00E5FF),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 11.5.sp
+                                )
+                            }
                         }
                     }
                 }
