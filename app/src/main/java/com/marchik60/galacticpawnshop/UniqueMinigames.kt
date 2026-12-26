@@ -1,14 +1,18 @@
 package com.marchik60.galacticpawnshop
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -27,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -34,40 +39,39 @@ import kotlin.math.*
 import kotlin.random.Random
 
 /**
- * 24 уникальные интерактивные механики — по одной на каждую из 24 игр в локации.
- * Ни одна из 24 игр внутри локации не дублирует механику другой.
+ * 24 футуристичные логические и инженерные головоломки — по одной на каждую из 24 игр в локации.
  */
 enum class UniqueMechanicType(val badge: String, val icon: String) {
-    M01_ORBIT_RING_LOCK("ОРБИТАЛЬНЫЙ ЗАМОК", "🪐"),
-    M02_PLASMA_SWEEP("ПЛАЗМЕННЫЙ СМЕТАТЕЛЬ", "💨"),
-    M03_VECTOR_LASER_CUT("ВЕКТОРНЫЙ РЕЗ", "⚡"),
-    M04_CAPACITOR_HOLD("НАКАЧКА КОНДЕНСАТОРА", "🔋"),
-    M05_CRYSTAL_SHATTER("СКОЛ КРИСТАЛЛОВ", "💎"),
-    M06_CONSTELLATION_LINK("СВЯЗЬ СОЗВЕЗДИЙ", "✨"),
-    M07_THERMAL_QUENCH("ТЕРМО-ЗАКАЛКА", "🔥"),
-    M08_GRAVITY_WELL_PULL("ГРАВИ-СБОРКА", "🧲"),
-    M09_SONIC_BUBBLE_POP("КАВИТАЦИЯ ПУЗЫРЕЙ", "🫧"),
+    M01_ORBIT_RING_LOCK("КВАНТОВЫЙ ШИФР-ДИСК", "🪐"),
+    M02_PLASMA_SWEEP("ЭНЕРГО-ШИНА 3×3", "🔌"),
+    M03_VECTOR_LASER_CUT("МАРШРУТ ЛАЗЕРА", "⚡"),
+    M04_CAPACITOR_HOLD("БАЛАНС КАСКАДА", "🔋"),
+    M05_CRYSTAL_SHATTER("МАТРИЦА ПАМЯТИ", "🧠"),
+    M06_CONSTELLATION_LINK("КОД СОЗВЕЗДИЙ", "✨"),
+    M07_THERMAL_QUENCH("ТЕРМО-РЕАКТОР", "🔥"),
+    M08_GRAVITY_WELL_PULL("СБОРКА КОНТУРА", "🧲"),
+    M09_SONIC_BUBBLE_POP("ГАРМОНИКА УЗЛОВ", "🫧"),
     M10_WAVE_PHASE_TUNE("ФАЗОВЫЙ РЕЗОНАНС", "〰️"),
-    M11_GYRO_STABILIZER("БАЛАНС ГИРОСКОПА", "🧭"),
-    M12_GRID_MATRIX_FLIP("МАТРИЦА ПЕРЕКЛЮЧЕНИЙ", "🎛️"),
-    M13_PENDULUM_TIMING("ИМПУЛЬС МАЯТНИКА", "⏱️"),
-    M14_BEAM_REFLECTOR("ЗЕРКАЛЬНАЯ ПРИЗМА", "🔦"),
-    M15_MICRO_SOLDER_DOTS("ТОЧЕЧНАЯ ПАЙКА", "🔌"),
-    M16_MAGNETIC_SLIDER("МАГНИТНЫЙ ПОЛЗУНОК", "🎚️"),
-    M17_RADAR_PING_SWEEP("СОНАРНЫЙ ПОИСК", "📡"),
-    M18_PRESSURE_VALVE_TURN("ПОВОРОТ ВЕНТИЛЯ", "⚙️"),
-    M19_SHIELD_HEX_PATCH("ЛАТАНИЕ ЩИТА", "🛡️"),
-    M20_FREQUENCY_CATCH("ПЕРЕХВАТ СИГНАЛА", "📶"),
-    M21_CRYO_LASER_TRACE("КРИО-ГРАВИРОВКА", "❄️"),
-    M22_CORE_COOLANT_PUMP("ПРОКАЧКА ОХЛАЖДЕНИЯ", "🧪"),
-    M23_POLARITY_MATCH("ПОЛЯРНОСТЬ КОНТУРА", "⚛️"),
-    M24_HARMONIC_CHORD("ГАРМОНИЧЕСКИЙ АККОРД", "🎵")
+    M11_GYRO_STABILIZER("ВЕКТОРНЫЙ БАЛАНС", "🧭"),
+    M12_GRID_MATRIX_FLIP("ИНВЕРСИЯ СВЕТА 3×3", "🎛️"),
+    M13_PENDULUM_TIMING("СИНХРО-ИМПУЛЬС", "⏱️"),
+    M14_BEAM_REFLECTOR("ОПТИЧЕСКИЙ ЛАБИРИНТ", "🔦"),
+    M15_MICRO_SOLDER_DOTS("МОСТ КОНТАКТОВ", "🔧"),
+    M16_MAGNETIC_SLIDER("СВЯЗАННЫЕ КАТУШКИ", "🎚️"),
+    M17_RADAR_PING_SWEEP("ТРИАНГУЛЯЦИЯ", "📡"),
+    M18_PRESSURE_VALVE_TURN("КОДОВЫЕ ШЕСТЕРНИ", "⚙️"),
+    M19_SHIELD_HEX_PATCH("ГЕКСА-СИНТЕЗ", "🛡️"),
+    M20_FREQUENCY_CATCH("ДЕШИФРАТОР ПАКЕТОВ", "📶"),
+    M21_CRYO_LASER_TRACE("КРИО-СХЕМА", "❄️"),
+    M22_CORE_COOLANT_PUMP("ПЕРЕЛИВ РЕАКТОРА", "🧪"),
+    M23_POLARITY_MATCH("ЛОГИКА ПОЛЯРНОСТИ", "⚛️"),
+    M24_HARMONIC_CHORD("КВАНТОВЫЙ АККОРД", "🎵")
 }
 
 data class ArtifactMinigameSpec(
     val id: String,
     val locationId: LocationId,
-    val slotIndex: Int, // 0..23
+    val slotIndex: Int,
     val title: String,
     val actionPrompt: String,
     val mechanic: UniqueMechanicType,
@@ -111,84 +115,84 @@ object MinigameRegistry {
         val mechanics = UniqueMechanicType.entries
 
         val spaceDefs = listOf(
-            Triple("sp_mg_01", "Орбитальный замок шлюза", "Вращайте внешнее кольцо пальцем до совпадения с зелёным маркером"),
-            Triple("sp_mg_02", "Вакуумная продувка мембран", "Водите пальцем по экрану, сдувая облака космических спор"),
-            Triple("sp_mg_03", "Векторный лазерный рез", "Проведите луч по ломаной линии разлома от первой точки до конца"),
-            Triple("sp_mg_04", "Накачка плазменного конденсатора", "Зажмите палец и удерживайте заряд в зелёной зоне шкалы"),
-            Triple("sp_mg_05", "Скол метеоритных кристаллов", "Быстрыми нажатиями расколите все кристаллы нагара"),
-            Triple("sp_mg_06", "Связь навигационных созвездий", "Нажимайте на вспыхивающие звёздные узлы строго по порядку"),
-            Triple("sp_mg_07", "Термо-закалка титанового сопла", "Нагрейте сплав до оранжевого пика и резко отпустите палец"),
-            Triple("sp_mg_08", "Гравитационная сборка ядра", "Перетащите парящие энерго-сферы в центральную ловушку"),
-            Triple("sp_mg_09", "Кавитация вакуумных капсул", "Зажмите палец на каждом пузыре осадка до его растворения"),
-            Triple("sp_mg_10", "Фазовый резонанс гипер-волны", "Двигайте пальцем по горизонтали, пока волны не сольются в одну"),
-            Triple("sp_mg_11", "Баланс орбитального гироскопа", "Удерживайте светящуюся точку в центре прицельного круга"),
-            Triple("sp_mg_12", "Матрица силовых ячеек", "Нажимайте на тёмные ячейки щита, чтобы зажечь все 6 секторов"),
-            Triple("sp_mg_13", "Импульс кварцевого маятника", "Тапайте по экрану в момент прохождения бегунка через центр"),
-            Triple("sp_mg_14", "Зеркальная призма телескопа", "Поворачивайте зеркало касаниями, направляя луч в приёмник"),
-            Triple("sp_mg_15", "Точечная микро-пайка шлейфа", "Задержите палец на каждой искрящейся точке контакта"),
-            Triple("sp_mg_16", "Магнитный регулятор тяги", "Перетяните ползунок в подсвеченный диапазон стабилизации"),
-            Triple("sp_mg_17", "Радарный поиск утечки", "Водите пальцем по радару и тапните по найденному аномальному пику"),
-            Triple("sp_mg_18", "Поворот крио-вентиля", "Круговым движением пальца закрутите клапан на 3 оборота"),
-            Triple("sp_mg_19", "Латание гекса-щита корпуса", "Проведите пальцем по всем повреждённым шестиугольникам"),
-            Triple("sp_mg_20", "Перехват телеметрии маяка", "Ловите падающие пакеты данных нажатием в зоне приёма"),
-            Triple("sp_mg_21", "Крио-гравировка рун контура", "Аккуратно обведите контур плазменным пером без срыва"),
-            Triple("sp_mg_22", "Прокачка контура охлаждения", "Ритмично нажимайте на насос, поднимая давление до отметки"),
-            Triple("sp_mg_23", "Полярность магнитных катушек", "Свайпайте влево или вправо в сторону указанной стрелки"),
-            Triple("sp_mg_24", "Гармонический аккорд варп-ядра", "Зажмите и отпустите 4 резонатора в нужной тональности")
+            Triple("sp_mg_01", "Квантовый шифр-диск шлюза", "Совместите оба кодовых кольца с зелёным сектором"),
+            Triple("sp_mg_02", "Энерго-шина 3×3", "Поворачивайте сегменты схемы, соединив вход (IN) и выход (OUT)"),
+            Triple("sp_mg_03", "Векторный лазерный контур", "Проведите непрерывный луч по всем узлам разлома"),
+            Triple("sp_mg_04", "Баланс плазменного каскада", "Удерживайте заряд в зелёном коридоре стабилизации"),
+            Triple("sp_mg_05", "Квантовая матрица памяти", "Запомните вспыхнувшую комбинацию узлов и повторите её"),
+            Triple("sp_mg_06", "Код навигационных созвездий", "Активируйте звёздные узлы строго по возрастанию номера"),
+            Triple("sp_mg_07", "Термо-реактор закалки", "Нагрейте сплав до оранжевой зоны и вовремя сбросьте тепло"),
+            Triple("sp_mg_08", "Гравитационная сборка ядра", "Распределите 4 энерго-модуля по правильным слотам ядра"),
+            Triple("sp_mg_09", "Гармоника вакуумных узлов", "Зарядите все нестабильные капсулы до резонанса"),
+            Triple("sp_mg_10", "Фазовый резонанс гипер-волны", "Настройте частоту и амплитуду под эталонную кривую"),
+            Triple("sp_mg_11", "Векторный баланс гироскопа", "Удерживайте маркер в центре гравитационного кольца"),
+            Triple("sp_mg_12", "Инверсия света 3×3", "Нажатие переключает клетку и соседей — зажгите все 9 ячеек!"),
+            Triple("sp_mg_13", "Синхро-импульс маятника", "Поймайте 4 точных импульса в центральной зелёной зоне"),
+            Triple("sp_mg_14", "Оптический лабиринт призм", "Поверните 4 зеркала так, чтобы луч дошёл до приёмника"),
+            Triple("sp_mg_15", "Мост микро-контактов", "Соедините попарно одноцветные клеммы на плате"),
+            Triple("sp_mg_16", "Связанные магнитные катушки", "Сбалансируйте 3 связанных регулятора в зелёной зоне"),
+            Triple("sp_mg_17", "Триангуляция утечки", "Найдите скрытый источник сигнала по индикатору мощности"),
+            Triple("sp_mg_18", "Кодовые шестерни клапана", "Выставьте 3 кодовые шестерни на зелёные метки"),
+            Triple("sp_mg_19", "Гекса-синтез брони", "Активируйте всю сотовую матрицу щита без разрывов"),
+            Triple("sp_mg_20", "Дешифратор пакетов маяка", "Перехватывайте только зелёные пакеты данных в кольце"),
+            Triple("sp_mg_21", "Крио-схема охлаждения", "Замкните контур хладагента от генератора к ядру"),
+            Triple("sp_mg_22", "Перелив реакторных камер", "Выровняйте давление в трёх сообщающихся колбах"),
+            Triple("sp_mg_23", "Логика магнитной полярности", "Переключите полярность (+/-) всех катушек в нужный режим"),
+            Triple("sp_mg_24", "Квантовый аккорд варп-ядра", "Повторите свето-звуковую последовательность кристаллов")
         )
 
         val seaDefs = listOf(
-            Triple("sea_mg_01", "Юстировка лимба секстанта", "Поверните кольцо секстанта пальцем на звезду горизонта"),
-            Triple("sea_mg_02", "Смыв глубинного ила и патины", "Водите пальцем по экрану, очищая бронзу от налёта"),
-            Triple("sea_mg_03", "Коралловая спайка амфоры", "Проведите шов герметика по всей трещине сосуда"),
-            Triple("sea_mg_04", "Накачка батискафного давления", "Удерживайте палец, держа стрелку манометра в зелёном окне"),
-            Triple("sea_mg_05", "Скол ракушек с медного шлема", "Тапайте по ракушкам и кораллам, чтобы сбить их со стекла"),
-            Triple("sea_mg_06", "Переборка штифтов замка", "Прожимайте подсвеченные пины сундука в строгом порядке"),
-            Triple("sea_mg_07", "Вулканическая закалка клинка", "Разогрейте сталь в гидротерме до оранжевого и отпустите"),
-            Triple("sea_mg_08", "Сборка осколков Атлантиды", "Перетяните светящиеся кристаллы в алтарное кольцо"),
-            Triple("sea_mg_09", "Ультразвук соляной корки", "Зажмите палец на пузырях соли до полной кавитации"),
-            Triple("sea_mg_10", "Настройка частоты эхолота", "Сдвигайте фазу пальцем, совмещая синусоиду сонара"),
-            Triple("sea_mg_11", "Стабилизация кардана компаса", "Удерживайте магнитную стрелку в зелёном секторе"),
-            Triple("sea_mg_12", "Рунная плита Посейдона", "Активируйте все 6 морских глифов нажатиями"),
-            Triple("sea_mg_13", "Ход морского хронометра", "Нажимайте в такт маятнику, когда он проходит зелёную ось"),
-            Triple("sea_mg_14", "Фокусировка линзы маяка", "Поворачивайте оптическую призму касаниями к фокусу"),
-            Triple("sea_mg_15", "Герметизация заклёпок корпуса", "Зажмите палец на каждой заклёпке до щелчка"),
-            Triple("sea_mg_16", "Балансировка балластных цистерн", "Выставьте уровень балласта в зелёную зону шкалы"),
-            Triple("sea_mg_17", "Гидроакустический поиск", "Найдите пальцем скрытый резонанс на экране сонара"),
-            Triple("sea_mg_18", "Закручивание штурвала люка", "Вращайте штурвал пальцем по кругу до полной герметизации"),
-            Triple("sea_mg_19", "Перламутровое покрытие раковины", "Закрасьте пальцем все матовые участки перламутра"),
-            Triple("sea_mg_20", "Перехват импульсов маяка", "Ловите био-импульсы в нижнем кольце нажатием"),
-            Triple("sea_mg_21", "Гравировка морской астролябии", "Проведите резцом по дуге координатной сетки"),
-            Triple("sea_mg_22", "Откачка воды из отсека", "Быстрыми нажатиями качайте помпу до осушения"),
-            Triple("sea_mg_23", "Размагничивание якоря", "Свайпайте по направлению магнитных линий"),
-            Triple("sea_mg_24", "Песнь жемчужного резонатора", "Зарядите 4 жемчужины поочерёдным удержанием")
+            Triple("sea_mg_01", "Юстировка лимба секстанта", "Совместите оба кольца секстанта со звездой горизонта"),
+            Triple("sea_mg_02", "Трубопровод батискафа 3×3", "Поверните трубы от клапана IN до шлюза OUT"),
+            Triple("sea_mg_03", "Коралловая спайка амфоры", "Проведите герметик через все контрольные точки трещины"),
+            Triple("sea_mg_04", "Накачка батискафного давления", "Удерживайте стрелку манометра в зелёном секторе"),
+            Triple("sea_mg_05", "Шифр древней скрижали", "Запомните порядок вспышки глифов и повторите его"),
+            Triple("sea_mg_06", "Переборка штифтов замка", "Прожмите нумерованные пины сундука по порядку"),
+            Triple("sea_mg_07", "Вулканическая закалка клинка", "Разогрейте металл до оранжевого пика и закалите"),
+            Triple("sea_mg_08", "Сборка осколков Атлантиды", "Установите 4 кристалла в резонансные гнёзда"),
+            Triple("sea_mg_09", "Ультразвук соляной корки", "Нейтрализуйте все соляные капсулы удержанием"),
+            Triple("sea_mg_10", "Настройка частоты эхолота", "Совместите синусоиду сонара с эталонной волной"),
+            Triple("sea_mg_11", "Стабилизация кардана компаса", "Удерживайте магнитную стрелку строго по центру"),
+            Triple("sea_mg_12", "Рунная плита Посейдона 3×3", "Переключайте руны и соседей — зажгите всю плиту!"),
+            Triple("sea_mg_13", "Ход морского хронометра", "Фиксируйте маятник в зелёной зоне 4 раза подряд"),
+            Triple("sea_mg_14", "Фокусировка линзы маяка", "Выстройте все 4 призмы маяка в единый луч"),
+            Triple("sea_mg_15", "Герметизация био-контура", "Соедините одноцветные капилляры глубин"),
+            Triple("sea_mg_16", "Балансировка балластных цистерн", "Выставьте 3 связанных клапана в зелёный диапазон"),
+            Triple("sea_mg_17", "Гидроакустический поиск", "Найдите затонувший резонатор по силе эхо-сигнала"),
+            Triple("sea_mg_18", "Кодовый штурвал гермолюка", "Выставьте 3 диска люка на зелёные риски"),
+            Triple("sea_mg_19", "Перламутровая сетка", "Заполните все ячейки перламутрового щита"),
+            Triple("sea_mg_20", "Перехват импульсов бездны", "Ловите только зелёные импульсы в приёмнике"),
+            Triple("sea_mg_21", "Гравировка астролябии", "Замкните дугу координатной сетки по точкам"),
+            Triple("sea_mg_22", "Откачка балластных отсеков", "Выровняйте уровень воды в 3 отсеках"),
+            Triple("sea_mg_23", "Размагничивание якоря", "Согласуйте полюса всех катушек дегауссера"),
+            Triple("sea_mg_24", "Песнь жемчужного резонатора", "Повторите комбинацию сияния жемчужин")
         )
 
         val winterDefs = listOf(
-            Triple("win_mg_01", "Выставление курантов на 23:55", "Поверните циферблат пальцем точно на золотую отметку"),
-            Triple("win_mg_02", "Сметание морозного инея", "Водите пальцем по стеклу, счищая снежную изморозь"),
+            Triple("win_mg_01", "Выставление курантов на 23:55", "Совместите часовое и минутное кольца с золотой меткой"),
+            Triple("win_mg_02", "Теплотрасса резиденции 3×3", "Поверните трубы обогрева от котла IN до выхода OUT"),
             Triple("win_mg_03", "Хрустальная спайка купола", "Проведите тёплый шов через все узлы трещины"),
-            Triple("win_mg_04", "Накачка теплового генератора", "Зажмите палец и держите температуру в зелёном секторе"),
-            Triple("win_mg_05", "Растопка сосулек на фонаре", "Точными нажатиями расколите все ледяные наросты"),
-            Triple("win_mg_06", "Взвод шестерёнок Щелкунчика", "Нажимайте на шестерни механизма в правильной очереди"),
-            Triple("win_mg_07", "Закалка полозьев саней", "Прогрейте металл до оранжевого пика и отпустите в снег"),
-            Triple("win_mg_08", "Сборка ледяной звезды", "Перетащите хрустальные лучи в центр медальона"),
-            Triple("win_mg_09", "Растворение крио-смолы", "Удерживайте палец на застывших каплях до оттаивания"),
-            Triple("win_mg_10", "Волна Северного сияния", "Совместите спектр сияния движением пальца по горизонтали"),
-            Triple("win_mg_11", "Баланс полярного маятника", "Удерживайте индикатор равновесия в зелёном круге"),
-            Triple("win_mg_12", "Зажигание ледяной гирлянды", "Включите все 6 кристаллов гирлянды нажатиями"),
-            Triple("win_mg_13", "Бой башенных курантов", "Нажимайте в момент прохождения стрелки через зелёный сектор"),
-            Triple("win_mg_14", "Призма снежного калейдоскопа", "Поворачивайте зеркальный сегмент касаниями до совпадения"),
-            Triple("win_mg_15", "Прогрев контактов телеграфа", "Зажмите палец на каждом обледеневшем контакте"),
-            Triple("win_mg_16", "Регулятор давления самовара", "Переведите клапан давления в безопасную зелёную зону"),
-            Triple("win_mg_17", "Поиск сигнала полярного маяка", "Найдите пальцем источник сигнала в метели на радаре"),
-            Triple("win_mg_18", "Завод пружины музыкальной шкатулки", "Вращайте ключ завода по кругу до упора"),
-            Triple("win_mg_19", "Полировка серебряного колокольчика", "Натрите пальцем все потускневшие грани"),
-            Triple("win_mg_20", "Ловля падающих звёздных искр", "Нажимайте, когда искра входит в кольцо уловителя"),
-            Triple("win_mg_21", "Морозный узор на витраже", "Проведите линию узора по контрольным точкам"),
-            Triple("win_mg_22", "Подкачка горелки дирижабля", "Ритмичными нажатиями нагнетайте тёплый воздух"),
-            Triple("win_mg_23", "Сброс снежного заноса", "Свайпайте в направлении указанных стрелок"),
-            Triple("win_mg_24", "Мелодия хрустальных колокольцев", "Активируйте 4 ледяных колокольца удержанием")
+            Triple("win_mg_04", "Накачка теплового генератора", "Удерживайте температуру в зелёном секторе"),
+            Triple("win_mg_05", "Мелодия шкатулки (Память)", "Запомните вспыхнувшие ноты и повторите комбинацию"),
+            Triple("win_mg_06", "Взвод шестерёнок Щелкунчика", "Нажимайте на шестерни строго по номерам 1→5"),
+            Triple("win_mg_07", "Закалка полозьев саней", "Прогрейте сталь до оранжевой шкалы и закалите"),
+            Triple("win_mg_08", "Сборка ледяной звезды", "Поместите 4 хрустальных луча в гнездо медальона"),
+            Triple("win_mg_09", "Растворение крио-смолы", "Растопите все ледяные капсулы удержанием"),
+            Triple("win_mg_10", "Волна Северного сияния", "Совместите спектр сияния с эталонной кривой"),
+            Triple("win_mg_11", "Баланс полярного маятника", "Удерживайте индикатор в центре зелёного круга"),
+            Triple("win_mg_12", "Гирлянда Полярной звезды 3×3", "Нажатие меняет лампу и соседей — зажгите все 9!"),
+            Triple("win_mg_13", "Бой башенных курантов", "Поймайте 4 удара маятника точно по центру"),
+            Triple("win_mg_14", "Призма снежного калейдоскопа", "Поверните 4 зеркала в единую световую линию"),
+            Triple("win_mg_15", "Спайка гирлянды Санты", "Соедините одноцветные провода гирлянды"),
+            Triple("win_mg_16", "Регулятор давления самовара", "Выставьте 3 связанных клапана в зелёную зону"),
+            Triple("win_mg_17", "Поиск полярного маяка", "Найдите источник сигнала в метели по индикатору"),
+            Triple("win_mg_18", "Кодовый замок сундука подарков", "Совместите 3 кодовых диска с зелёной чертой"),
+            Triple("win_mg_19", "Кристальная решётка витража", "Активируйте все соты ледяного узора"),
+            Triple("win_mg_20", "Ловля звёздных искр", "Ловите только зелёные искры в кольце"),
+            Triple("win_mg_21", "Морозный узор на стекле", "Соедините контрольные точки узора по дуге"),
+            Triple("win_mg_22", "Баланс горелок дирижабля", "Выровняйте давление в 3 баллонах"),
+            Triple("win_mg_23", "Полярность магнитов саней", "Переключите полюса катушек в нужный режим"),
+            Triple("win_mg_24", "Перезвон хрустальных колокольцев", "Повторите комбинацию звона колокольцев")
         )
 
         val spacePalette = listOf(0xFF00E5FF to 0xFF76FF03, 0xFFD500F9 to 0xFF00E5FF, 0xFFFF9100 to 0xFFFFD54F, 0xFF1DE9B6 to 0xFF40C4FF)
@@ -242,6 +246,28 @@ object MinigameRegistry {
         return chosen
     }
 
+    fun forToolCalibration(tool: ToolSpec): ArtifactMinigameSpec {
+        val toolMechanics = listOf(
+            UniqueMechanicType.M02_PLASMA_SWEEP,
+            UniqueMechanicType.M05_CRYSTAL_SHATTER,
+            UniqueMechanicType.M12_GRID_MATRIX_FLIP,
+            UniqueMechanicType.M14_BEAM_REFLECTOR,
+            UniqueMechanicType.M18_PRESSURE_VALVE_TURN
+        )
+        val mech = toolMechanics[abs(tool.id.hashCode()) % toolMechanics.size]
+        return ArtifactMinigameSpec(
+            id = "tool_cal_${tool.id}_${System.currentTimeMillis() / 10000}",
+            locationId = tool.locationId,
+            slotIndex = 0,
+            title = "Калибровка: ${tool.name}",
+            actionPrompt = "Восстановите контур инструмента за 01:00 — при провале он сломается окончательно!",
+            mechanic = mech,
+            accentColor = Color(0xFFFFB300),
+            secondaryColor = Color(0xFF00E5FF),
+            complexity = 4 + tool.level
+        )
+    }
+
     fun recordPlayed(specId: String, prefs: GamePrefsStorage?) {
         if (repairHistory.lastOrNull() != specId) {
             if (repairHistory.size >= COOLDOWN_TURNS) repairHistory.removeFirst()
@@ -254,22 +280,30 @@ object MinigameRegistry {
     }
 }
 
+/**
+ * Сцена мини-игры со встроенным жёстким таймером 01:00 (60 секунд) и кнопкой пропуска за рекламу.
+ */
 @Composable
 fun ArtifactMinigameStage(
     spec: ArtifactMinigameSpec,
     speedMultiplier: Float,
     modifier: Modifier = Modifier,
+    timeLimitSec: Int = 60,
+    onTimeExpired: () -> Unit = {},
+    onSkipWithAd: (() -> Unit)? = null,
     onProgressDelta: (Float) -> Unit
 ) {
     val speed = speedMultiplier.coerceIn(0.6f, 3.0f)
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+
+    var secondsLeft by remember(spec.id) { mutableIntStateOf(timeLimitSec) }
+    var expiredFired by remember(spec.id) { mutableStateOf(false) }
 
     val biome = when (spec.locationId) {
         LocationId.SPACE -> ArenaBiome.SPACE
         LocationId.SEA -> ArenaBiome.SEA
         LocationId.WINTER -> ArenaBiome.WINTER
-        LocationId.MAGIC -> ArenaBiome.SPACE
-        LocationId.TIME -> ArenaBiome.WINTER
         else -> ArenaBiome.SPACE
     }
 
@@ -278,6 +312,30 @@ fun ArtifactMinigameStage(
             MinigameRegistry.recordPlayed(spec.id, GamePrefsStorage(context))
         }
     }
+
+    LaunchedEffect(spec.id) {
+        while (secondsLeft > 0 && !expiredFired) {
+            delay(1000L)
+            secondsLeft -= 1
+            if (secondsLeft in 1..10) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            if (secondsLeft <= 0 && !expiredFired) {
+                expiredFired = true
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onTimeExpired()
+            }
+        }
+    }
+
+    val timerColor by animateColorAsState(
+        targetValue = when {
+            secondsLeft <= 10 -> Color(0xFFFF5252)
+            secondsLeft <= 25 -> Color(0xFFFFB300)
+            else -> Color(0xFF69F0AE)
+        },
+        label = "mg_timer"
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -304,36 +362,44 @@ fun ArtifactMinigameStage(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = spec.title.uppercase(),
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                fontSize = 13.sp,
-                letterSpacing = 0.5.sp,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(spec.accentColor.copy(alpha = 0.24f))
-                    .border(1.dp, spec.accentColor.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = spec.title.uppercase(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 12.5.sp,
+                    letterSpacing = 0.4.sp
+                )
                 Text(
                     text = spec.mechanic.badge,
                     color = spec.accentColor,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 9.5.sp
+                )
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(timerColor.copy(alpha = 0.2f))
+                    .border(1.4.dp, timerColor, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "⏱ %02d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                    color = timerColor,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
@@ -343,28 +409,20 @@ fun ArtifactMinigameStage(
                     )
                 )
                 .border(1.dp, spec.accentColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(spec.accentColor.copy(alpha = 0.28f))
-            ) {
-                Text(text = spec.mechanic.icon, fontSize = 15.sp)
-            }
+            Text(text = spec.mechanic.icon, fontSize = 16.sp)
             Text(
                 text = spec.actionPrompt,
                 color = Color.White,
-                fontSize = 12.5.sp,
-                lineHeight = 16.sp,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         RenderUniqueMechanicCanvas(
             id = spec.id,
@@ -374,14 +432,40 @@ fun ArtifactMinigameStage(
             complexity = spec.complexity,
             speed = speed,
             biome = biome,
-            onProgressDelta = onProgressDelta
+            onProgressDelta = { delta ->
+                if (!expiredFired) onProgressDelta(delta)
+            }
         )
+
+        if (onSkipWithAd != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    if (!expiredFired) {
+                        expiredFired = true
+                        AdMediationStub.showRewardedAd(context, "skip_minigame_${spec.id}") {
+                            onSkipWithAd()
+                        }
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15284C)),
+                border = BorderStroke(1.dp, Color(0xFF00E5FF)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(38.dp)
+            ) {
+                Text(
+                    text = "📺 Пропустить мини-игру за рекламу (Авто-успех)",
+                    color = Color(0xFF00E5FF),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 11.5.sp
+                )
+            }
+        }
     }
 }
 
 /**
- * Универсальный рендерер всех 24 уникальных механик — используется как для 72 игр ремонта,
- * так и в качестве интерактивного ядра для 15 уникальных сцен свалки.
+ * Рендерер футуристичных логических головоломок для верстака, ремонта инструментов и свалки.
  */
 @Composable
 fun RenderUniqueMechanicCanvas(
@@ -391,7 +475,7 @@ fun RenderUniqueMechanicCanvas(
     secondary: Color,
     complexity: Int,
     speed: Float,
-    heightDp: Int = 148,
+    heightDp: Int = 166,
     biome: ArenaBiome = ArenaBiome.SPACE,
     onProgressDelta: (Float) -> Unit
 ) {
@@ -410,68 +494,347 @@ fun RenderUniqueMechanicCanvas(
 
     Box(modifier = frameMod) {
         BiomeAnimatedBackdrop(biome = biome, accent = accent)
-
         val canvasMod = Modifier.fillMaxSize()
 
         when (mechanic) {
-            UniqueMechanicType.M01_ORBIT_RING_LOCK -> {
-                val target = remember(id) { (Random(id.hashCode()).nextFloat() * 280f) + 40f }
-                var angle by remember(id) { mutableFloatStateOf((target + 150f) % 360f) }
-                val diff = abs(((angle - target + 540f) % 360f) - 180f)
-                val ok = diff < 20f
+            // 1. Энерго-шина 3x3 (поворот сегментов цепи от IN слева к OUT справа)
+            UniqueMechanicType.M02_PLASMA_SWEEP,
+            UniqueMechanicType.M14_BEAM_REFLECTOR,
+            UniqueMechanicType.M21_CRYO_LASER_TRACE -> {
+                // Готовый путь через средний ряд с изгибами: (0,1)->(0,0)->(1,0)->(1,1)->(1,2)->(2,2)->(2,1)
+                // Типы плиток: 0 = прямая (гориз/верт), 1 = уголок (90 град)
+                val tileTypes = remember(id) { listOf(1, 0, 1, 1, 1, 0, 1, 1, 1) }
+                val targetRots = remember(id) { listOf(1, 0, 2, 0, 2, 1, 0, 3, 1) }
+                val rots = remember(id) {
+                    val rnd = Random(id.hashCode())
+                    mutableStateListOf<Int>().apply {
+                        for (i in 0..8) {
+                            var r = rnd.nextInt(4)
+                            if (r == targetRots[i]) r = (r + 1) % 4
+                            add(r)
+                        }
+                    }
+                }
+                val solvedCount = (0..8).count { i ->
+                    if (tileTypes[i] == 0) (rots[i] % 2) == (targetRots[i] % 2)
+                    else rots[i] == targetRots[i]
+                }
+
                 Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures { ch, _ ->
-                        ch.consume()
-                        val deg = ((atan2(ch.position.y - size.height / 2f, ch.position.x - size.width / 2f) * 180.0 / PI).toFloat() + 360f) % 360f
-                        angle = deg
-                        if (abs(((deg - target + 540f) % 360f) - 180f) < 20f) deltaCb(0.06f * speed)
+                    detectTapGestures { tap ->
+                        val col = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        val row = ((tap.y / size.height.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        val idx = row * 3 + col
+                        rots[idx] = (rots[idx] + 1) % 4
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val nowSolved = (0..8).count { i ->
+                            if (tileTypes[i] == 0) (rots[i] % 2) == (targetRots[i] % 2)
+                            else rots[i] == targetRots[i]
+                        }
+                        if (nowSolved == 9) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(1.0f)
+                        } else {
+                            deltaCb(0.06f * speed)
+                        }
                     }
                 }) {
-                    val r = size.minDimension * 0.39f
-                    drawCircle(accent.copy(alpha = 0.25f), r, style = Stroke(12.dp.toPx()))
-                    val tRad = Math.toRadians(target.toDouble())
-                    drawCircle(Color(0xFF69F0AE).copy(alpha = 0.35f), 18.dp.toPx(), Offset(center.x + cos(tRad).toFloat() * r, center.y + sin(tRad).toFloat() * r))
-                    drawCircle(Color(0xFF69F0AE), 11.dp.toPx(), Offset(center.x + cos(tRad).toFloat() * r, center.y + sin(tRad).toFloat() * r))
-                    val cRad = Math.toRadians(angle.toDouble())
-                    val pos = Offset(center.x + cos(cRad).toFloat() * r, center.y + sin(cRad).toFloat() * r)
-                    drawLine(if (ok) Color(0xFF69F0AE) else accent, center, pos, 5.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(if (ok) Color(0xFF69F0AE) else secondary, 11.dp.toPx(), pos)
+                    val cw = size.width / 3f
+                    val ch = size.height / 3f
+                    for (idx in 0..8) {
+                        val r = idx / 3
+                        val c = idx % 3
+                        val cx = c * cw + cw / 2f
+                        val cy = r * ch + ch / 2f
+                        val isOk = if (tileTypes[idx] == 0) (rots[idx] % 2) == (targetRots[idx] % 2) else rots[idx] == targetRots[idx]
+                        drawRect(
+                            color = (if (isOk) Color(0xFF69F0AE) else accent).copy(alpha = 0.14f),
+                            topLeft = Offset(c * cw + 4.dp.toPx(), r * ch + 4.dp.toPx()),
+                            size = Size(cw - 8.dp.toPx(), ch - 8.dp.toPx())
+                        )
+                        rotate(rots[idx] * 90f, pivot = Offset(cx, cy)) {
+                            val wireCol = if (isOk) Color(0xFF69F0AE) else secondary
+                            if (tileTypes[idx] == 0) {
+                                drawLine(wireCol, Offset(cx - cw * 0.42f, cy), Offset(cx + cw * 0.42f, cy), 6.dp.toPx(), cap = StrokeCap.Round)
+                            } else {
+                                drawLine(wireCol, Offset(cx, cy - ch * 0.42f), Offset(cx, cy), 6.dp.toPx(), cap = StrokeCap.Round)
+                                drawLine(wireCol, Offset(cx, cy), Offset(cx + cw * 0.42f, cy), 6.dp.toPx(), cap = StrokeCap.Round)
+                            }
+                            drawCircle(Color.White, 4.dp.toPx(), Offset(cx, cy))
+                        }
+                    }
                 }
             }
 
-            UniqueMechanicType.M02_PLASMA_SWEEP -> {
-                val spots = remember(id) {
-                    val r = Random(id.hashCode())
-                    mutableStateListOf<Offset>().apply { repeat(complexity + 4) { add(Offset(0.16f + r.nextFloat() * 0.68f, 0.2f + r.nextFloat() * 0.6f)) } }
+            // 2. Логическая матрица «Инверсия света 3x3» (нажатие инвертирует клетку и ортогональных соседей)
+            UniqueMechanicType.M12_GRID_MATRIX_FLIP,
+            UniqueMechanicType.M19_SHIELD_HEX_PATCH -> {
+                val grid = remember(id) {
+                    mutableStateListOf(
+                        true, false, true,
+                        false, false, false,
+                        true, false, true
+                    )
                 }
-                var finger by remember(id) { mutableStateOf<Offset?>(null) }
                 Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures(onDragEnd = { finger = null }) { ch, _ ->
-                        ch.consume()
-                        finger = ch.position
-                        val nx = ch.position.x / size.width.coerceAtLeast(1)
-                        val ny = ch.position.y / size.height.coerceAtLeast(1)
-                        val idx = spots.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.15f }
-                        if (idx >= 0) {
-                            spots.removeAt(idx)
+                    detectTapGestures { tap ->
+                        val col = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        val row = ((tap.y / size.height.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        val targets = listOf(row to col, (row - 1) to col, (row + 1) to col, row to (col - 1), row to (col + 1))
+                        targets.forEach { (r, c) ->
+                            if (r in 0..2 && c in 0..2) {
+                                val i = r * 3 + c
+                                grid[i] = !grid[i]
+                            }
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val lit = grid.count { it }
+                        if (lit == 9) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(1.0f)
+                        } else {
+                            deltaCb(0.08f * speed)
+                        }
+                    }
+                }) {
+                    val cw = size.width / 3f
+                    val ch = size.height / 3f
+                    grid.forEachIndexed { idx, on ->
+                        val r = idx / 3
+                        val c = idx % 3
+                        val pad = 5.dp.toPx()
+                        drawRoundRect(
+                            color = if (on) Color(0xFF69F0AE).copy(alpha = 0.55f) else Color(0xFF13203B).copy(alpha = 0.9f),
+                            topLeft = Offset(c * cw + pad, r * ch + pad),
+                            size = Size(cw - pad * 2, ch - pad * 2),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+                        )
+                        drawCircle(
+                            color = if (on) Color.White else accent.copy(alpha = 0.4f),
+                            radius = if (on) 9.dp.toPx() else 5.dp.toPx(),
+                            center = Offset(c * cw + cw / 2f, r * ch + ch / 2f)
+                        )
+                    }
+                }
+            }
+
+            // 3. Шифр-матрица памяти (повтор вспыхнувшей последовательности из 4 узлов)
+            UniqueMechanicType.M05_CRYSTAL_SHATTER,
+            UniqueMechanicType.M24_HARMONIC_CHORD -> {
+                val sequence = remember(id) {
+                    val rnd = Random(id.hashCode())
+                    List(4) { rnd.nextInt(6) }
+                }
+                var showingIdx by remember(id) { mutableIntStateOf(0) }
+                var isShowing by remember(id) { mutableStateOf(true) }
+                var inputStep by remember(id) { mutableIntStateOf(0) }
+                var errorFlash by remember(id) { mutableStateOf(false) }
+
+                LaunchedEffect(id, isShowing) {
+                    if (isShowing) {
+                        for (i in sequence.indices) {
+                            showingIdx = sequence[i]
+                            delay(420L)
+                            showingIdx = -1
+                            delay(140L)
+                        }
+                        isShowing = false
+                    }
+                }
+
+                LaunchedEffect(errorFlash) {
+                    if (errorFlash) {
+                        delay(350L)
+                        errorFlash = false
+                        isShowing = true
+                    }
+                }
+
+                Canvas(canvasMod.pointerInput(id, isShowing, speed) {
+                    detectTapGestures { tap ->
+                        if (isShowing || errorFlash) return@detectTapGestures
+                        val col = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        val row = ((tap.y / size.height.coerceAtLeast(1)) * 2).toInt().coerceIn(0, 1)
+                        val tapped = row * 3 + col
+                        if (tapped == sequence[inputStep]) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            inputStep += 1
+                            deltaCb(0.26f * speed)
+                            if (inputStep >= sequence.size) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                deltaCb(1.0f)
+                            }
+                        } else {
+                            inputStep = 0
+                            errorFlash = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    }
+                }) {
+                    val cw = size.width / 3f
+                    val ch = size.height / 2f
+                    for (i in 0..5) {
+                        val r = i / 3
+                        val c = i % 3
+                        val isLit = (isShowing && showingIdx == i) || (!isShowing && inputStep > 0 && sequence[inputStep - 1] == i)
+                        val col = when {
+                            errorFlash -> Color(0xFFFF5252)
+                            isLit -> Color(0xFF69F0AE)
+                            else -> accent.copy(alpha = 0.25f)
+                        }
+                        drawRoundRect(
+                            color = col,
+                            topLeft = Offset(c * cw + 8.dp.toPx(), r * ch + 8.dp.toPx()),
+                            size = Size(cw - 16.dp.toPx(), ch - 16.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
+                        )
+                    }
+                }
+            }
+
+            // 4. Квантовый шифр-диск (2 концентрических кольца: внутреннее и внешнее)
+            UniqueMechanicType.M01_ORBIT_RING_LOCK,
+            UniqueMechanicType.M18_PRESSURE_VALVE_TURN -> {
+                val targetOuter = remember(id) { (Random(id.hashCode()).nextFloat() * 260f) + 50f }
+                val targetInner = remember(id) { (Random(id.hashCode() + 99).nextFloat() * 260f) + 50f }
+                var outerAngle by remember(id) { mutableFloatStateOf((targetOuter + 140f) % 360f) }
+                var innerAngle by remember(id) { mutableFloatStateOf((targetInner + 190f) % 360f) }
+
+                val outerOk = abs(((outerAngle - targetOuter + 540f) % 360f) - 180f) < 18f
+                val innerOk = abs(((innerAngle - targetInner + 540f) % 360f) - 180f) < 20f
+
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectDragGestures { ch, _ ->
+                        ch.consume()
+                        val dx = ch.position.x - size.width / 2f
+                        val dy = ch.position.y - size.height / 2f
+                        val dist = hypot(dx, dy)
+                        val deg = ((atan2(dy, dx) * 180.0 / PI).toFloat() + 360f) % 360f
+                        if (dist > size.minDimension * 0.25f) outerAngle = deg else innerAngle = deg
+
+                        val oOk = abs(((outerAngle - targetOuter + 540f) % 360f) - 180f) < 18f
+                        val iOk = abs(((innerAngle - targetInner + 540f) % 360f) - 180f) < 20f
+                        if (oOk && iOk) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             deltaCb(0.14f * speed)
-                            if (spots.isEmpty()) {
-                                val r = Random(System.nanoTime())
-                                repeat(complexity + 3) { spots.add(Offset(0.18f + r.nextFloat() * 0.64f, 0.22f + r.nextFloat() * 0.56f)) }
+                        } else if (oOk || iOk) {
+                            deltaCb(0.03f * speed)
+                        }
+                    }
+                }) {
+                    val rOut = size.minDimension * 0.40f
+                    val rIn = size.minDimension * 0.22f
+                    drawCircle(accent.copy(alpha = 0.25f), rOut, style = Stroke(10.dp.toPx()))
+                    drawCircle(secondary.copy(alpha = 0.25f), rIn, style = Stroke(9.dp.toPx()))
+
+                    val tOutRad = Math.toRadians(targetOuter.toDouble())
+                    drawCircle(Color(0xFF69F0AE), 11.dp.toPx(), Offset(center.x + cos(tOutRad).toFloat() * rOut, center.y + sin(tOutRad).toFloat() * rOut))
+                    val tInRad = Math.toRadians(targetInner.toDouble())
+                    drawCircle(Color(0xFF69F0AE), 9.dp.toPx(), Offset(center.x + cos(tInRad).toFloat() * rIn, center.y + sin(tInRad).toFloat() * rIn))
+
+                    val cOutRad = Math.toRadians(outerAngle.toDouble())
+                    drawCircle(if (outerOk) Color(0xFF69F0AE) else accent, 10.dp.toPx(), Offset(center.x + cos(cOutRad).toFloat() * rOut, center.y + sin(cOutRad).toFloat() * rOut))
+                    val cInRad = Math.toRadians(innerAngle.toDouble())
+                    drawCircle(if (innerOk) Color(0xFF69F0AE) else secondary, 9.dp.toPx(), Offset(center.x + cos(cInRad).toFloat() * rIn, center.y + sin(cInRad).toFloat() * rIn))
+                }
+            }
+
+            // 5. Связанные катушки / перелив реактора (3 связанных канала: сдвиг одного меняет соседний)
+            UniqueMechanicType.M16_MAGNETIC_SLIDER,
+            UniqueMechanicType.M22_CORE_COOLANT_PUMP -> {
+                val bars = remember(id) { mutableStateListOf(0.22f, 0.78f, 0.30f) }
+                val allAligned = bars.all { abs(it - 0.5f) < 0.12f }
+
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        val idx = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        bars[idx] = ((bars[idx] + 0.22f) % 1.0f).coerceIn(0.1f, 0.9f)
+                        val neighbor = (idx + 1) % 3
+                        bars[neighbor] = ((bars[neighbor] + 0.11f) % 1.0f).coerceIn(0.1f, 0.9f)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (bars.all { abs(it - 0.5f) < 0.14f }) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            deltaCb(0.45f * speed)
+                        } else {
+                            deltaCb(0.06f * speed)
+                        }
+                    }
+                }) {
+                    val colW = size.width / 3f
+                    drawRect(
+                        color = Color(0xFF69F0AE).copy(alpha = 0.22f),
+                        topLeft = Offset(0f, size.height * 0.36f),
+                        size = Size(size.width, size.height * 0.28f)
+                    )
+                    bars.forEachIndexed { idx, v ->
+                        val ok = abs(v - 0.5f) < 0.14f
+                        val bx = idx * colW + colW * 0.28f
+                        val bw = colW * 0.44f
+                        val fillH = (size.height - 24.dp.toPx()) * v
+                        drawRoundRect(
+                            color = if (ok || allAligned) Color(0xFF69F0AE) else accent,
+                            topLeft = Offset(bx, size.height - 12.dp.toPx() - fillH),
+                            size = Size(bw, fillH),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())
+                        )
+                    }
+                }
+            }
+
+            // 6. Соединение парных одноцветных клемм (Мост контактов)
+            UniqueMechanicType.M15_MICRO_SOLDER_DOTS,
+            UniqueMechanicType.M08_GRAVITY_WELL_PULL -> {
+                val colors = listOf(Color(0xFF00E5FF), Color(0xFFFFD54F), Color(0xFFE040FB))
+                val rightMap = remember(id) { listOf(2, 0, 1) }
+                var pickedLeft by remember(id) { mutableStateOf<Int?>(null) }
+                val connected = remember(id) { mutableStateListOf<Int>() }
+
+                Canvas(canvasMod.pointerInput(id, speed) {
+                    detectTapGestures { tap ->
+                        val row = ((tap.y / size.height.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
+                        if (tap.x < size.width * 0.42f) {
+                            if (row !in connected) {
+                                pickedLeft = row
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        } else if (tap.x > size.width * 0.58f && pickedLeft != null) {
+                            val colorIdx = rightMap[row]
+                            if (pickedLeft == colorIdx && colorIdx !in connected) {
+                                connected.add(colorIdx)
+                                pickedLeft = null
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                deltaCb(0.36f * speed)
+                                if (connected.size == 3) connected.clear()
+                            } else {
+                                pickedLeft = null
                             }
                         }
                     }
                 }) {
-                    spots.forEach { p ->
-                        val c = Offset(p.x * size.width, p.y * size.height)
-                        drawCircle(secondary.copy(alpha = 0.55f), 20.dp.toPx(), c)
-                        drawCircle(Color.White.copy(alpha = 0.5f), 8.dp.toPx(), c)
+                    val stepY = size.height / 3f
+                    connected.forEach { cIdx ->
+                        val rRow = rightMap.indexOf(cIdx)
+                        drawLine(
+                            color = colors[cIdx],
+                            start = Offset(size.width * 0.18f, stepY * cIdx + stepY / 2f),
+                            end = Offset(size.width * 0.82f, stepY * rRow + stepY / 2f),
+                            strokeWidth = 7.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
                     }
-                    finger?.let { drawCircle(accent.copy(alpha = 0.7f), 24.dp.toPx(), it, style = Stroke(3.dp.toPx())) }
+                    for (i in 0..2) {
+                        val lCenter = Offset(size.width * 0.18f, stepY * i + stepY / 2f)
+                        drawCircle(colors[i], if (pickedLeft == i) 18.dp.toPx() else 14.dp.toPx(), lCenter)
+                        if (pickedLeft == i) drawCircle(Color.White, 21.dp.toPx(), lCenter, style = Stroke(2.dp.toPx()))
+
+                        val rColorIdx = rightMap[i]
+                        val rCenter = Offset(size.width * 0.82f, stepY * i + stepY / 2f)
+                        drawCircle(colors[rColorIdx], 14.dp.toPx(), rCenter)
+                    }
                 }
             }
 
+            // 7. Векторный маршрут по контрольным узлам
             UniqueMechanicType.M03_VECTOR_LASER_CUT -> {
                 val pts = remember(id) {
                     val r = Random(id.hashCode())
@@ -486,7 +849,7 @@ fun RenderUniqueMechanicCanvas(
                         if (hypot(pts[step].x - nx, pts[step].y - ny) < 0.15f) {
                             step = (step + 1) % pts.size
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            deltaCb(0.20f * speed)
+                            deltaCb(0.22f * speed)
                         }
                     }
                 }) {
@@ -506,7 +869,9 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            UniqueMechanicType.M04_CAPACITOR_HOLD -> {
+            // 8. Накачка конденсатора / удержание в зелёном коридоре
+            UniqueMechanicType.M04_CAPACITOR_HOLD,
+            UniqueMechanicType.M09_SONIC_BUBBLE_POP -> {
                 var hold by remember(id) { mutableStateOf(false) }
                 var charge by remember(id) { mutableFloatStateOf(0.2f) }
                 val inGreen = charge in 0.55f..0.85f
@@ -514,7 +879,7 @@ fun RenderUniqueMechanicCanvas(
                     while (true) {
                         delay(30L)
                         charge = if (hold) (charge + 0.026f).coerceAtMost(1f) else (charge - 0.022f).coerceAtLeast(0f)
-                        if (charge in 0.55f..0.85f) deltaCb(0.036f * speed)
+                        if (charge in 0.55f..0.85f) deltaCb(0.042f * speed)
                     }
                 }
                 Box(canvasMod.pointerInput(id) {
@@ -532,39 +897,7 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            UniqueMechanicType.M05_CRYSTAL_SHATTER -> {
-                val crystals = remember(id) {
-                    val r = Random(id.hashCode())
-                    mutableStateListOf<Offset>().apply { repeat(6) { add(Offset(0.16f + r.nextFloat() * 0.68f, 0.22f + r.nextFloat() * 0.56f)) } }
-                }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectTapGestures { tap ->
-                        val nx = tap.x / size.width.coerceAtLeast(1)
-                        val ny = tap.y / size.height.coerceAtLeast(1)
-                        val idx = crystals.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.17f }
-                        if (idx >= 0) {
-                            crystals.removeAt(idx)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.18f * speed)
-                            if (crystals.isEmpty()) {
-                                val r = Random(System.nanoTime())
-                                repeat(6) { crystals.add(Offset(0.18f + r.nextFloat() * 0.64f, 0.22f + r.nextFloat() * 0.56f)) }
-                            }
-                        }
-                    }
-                }) {
-                    crystals.forEach { p ->
-                        val c = Offset(p.x * size.width, p.y * size.height)
-                        val rad = 17.dp.toPx()
-                        val path = Path().apply {
-                            moveTo(c.x, c.y - rad); lineTo(c.x + rad, c.y); lineTo(c.x, c.y + rad); lineTo(c.x - rad, c.y); close()
-                        }
-                        drawPath(path, accent.copy(alpha = 0.85f))
-                        drawPath(path, Color.White, style = Stroke(2.dp.toPx()))
-                    }
-                }
-            }
-
+            // 9. Код созвездий по порядку
             UniqueMechanicType.M06_CONSTELLATION_LINK -> {
                 val stars = remember(id) {
                     (0 until 5).map { i ->
@@ -577,10 +910,10 @@ fun RenderUniqueMechanicCanvas(
                     detectTapGestures { tap ->
                         val nx = tap.x / size.width.coerceAtLeast(1)
                         val ny = tap.y / size.height.coerceAtLeast(1)
-                        if (hypot(stars[cur].x - nx, stars[cur].y - ny) < 0.17f) {
+                        if (hypot(stars[cur].x - nx, stars[cur].y - ny) < 0.18f) {
                             cur = (cur + 1) % stars.size
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            deltaCb(0.21f * speed)
+                            deltaCb(0.22f * speed)
                         }
                     }
                 }) {
@@ -592,6 +925,7 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
+            // 10. Термо-закалка (нагреть и отпустить в пике)
             UniqueMechanicType.M07_THERMAL_QUENCH -> {
                 var heat by remember(id) { mutableFloatStateOf(0.15f) }
                 var hold by remember(id) { mutableStateOf(false) }
@@ -606,7 +940,7 @@ fun RenderUniqueMechanicCanvas(
                             if (armed) {
                                 armed = false
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                deltaCb(0.36f * speed)
+                                deltaCb(0.38f * speed)
                             }
                             heat = (heat - 0.038f).coerceAtLeast(0.1f)
                         }
@@ -627,76 +961,7 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            UniqueMechanicType.M08_GRAVITY_WELL_PULL -> {
-                val init = listOf(Offset(0.18f, 0.25f), Offset(0.82f, 0.25f), Offset(0.18f, 0.75f), Offset(0.82f, 0.75f))
-                val items = remember(id) { mutableStateListOf<Offset>().apply { addAll(init) } }
-                var dragIdx by remember(id) { mutableIntStateOf(-1) }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures(
-                        onDragStart = { s ->
-                            val nx = s.x / size.width.coerceAtLeast(1); val ny = s.y / size.height.coerceAtLeast(1)
-                            dragIdx = items.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.19f }
-                        },
-                        onDragEnd = { dragIdx = -1 }
-                    ) { ch, d ->
-                        ch.consume()
-                        if (dragIdx in items.indices) {
-                            val p = items[dragIdx]
-                            val nx = (p.x + d.x / size.width.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
-                            val ny = (p.y + d.y / size.height.coerceAtLeast(1)).coerceIn(0.12f, 0.88f)
-                            items[dragIdx] = Offset(nx, ny)
-                            if (hypot(nx - 0.5f, ny - 0.5f) < 0.16f) {
-                                items.removeAt(dragIdx); dragIdx = -1
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                deltaCb(0.26f * speed)
-                                if (items.isEmpty()) items.addAll(init)
-                            }
-                        }
-                    }
-                }) {
-                    drawCircle(accent.copy(alpha = 0.25f), 25.dp.toPx(), center)
-                    drawCircle(accent, 25.dp.toPx(), center, style = Stroke(2.5.dp.toPx()))
-                    items.forEach { p ->
-                        val c = Offset(p.x * size.width, p.y * size.height)
-                        drawLine(accent.copy(alpha = 0.35f), c, center, 1.5.dp.toPx())
-                        drawCircle(secondary, 14.dp.toPx(), c)
-                    }
-                }
-            }
-
-            UniqueMechanicType.M09_SONIC_BUBBLE_POP -> {
-                val init = listOf(Offset(0.24f, 0.5f), Offset(0.5f, 0.5f), Offset(0.76f, 0.5f))
-                val bubbles = remember(id) { mutableStateListOf<Offset>().apply { addAll(init) } }
-                var active by remember(id) { mutableIntStateOf(-1) }
-                var prog by remember(id) { mutableFloatStateOf(0f) }
-                LaunchedEffect(id, active, speed) {
-                    while (active in bubbles.indices) {
-                        delay(26L)
-                        prog += 0.055f
-                        if (prog >= 1f) {
-                            bubbles.removeAt(active); active = -1; prog = 0f
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.35f * speed)
-                            if (bubbles.isEmpty()) bubbles.addAll(init)
-                        }
-                    }
-                }
-                Canvas(canvasMod.pointerInput(id) {
-                    detectTapGestures(onPress = { tap ->
-                        val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
-                        active = bubbles.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.19f }
-                        prog = 0f; tryAwaitRelease(); active = -1; prog = 0f
-                    })
-                }) {
-                    bubbles.forEachIndexed { idx, p ->
-                        val c = Offset(p.x * size.width, p.y * size.height)
-                        val r = 22.dp.toPx() * (if (idx == active) (1f - prog * 0.4f) else 1f)
-                        drawCircle(accent.copy(alpha = 0.35f), r, c)
-                        drawCircle(secondary, r, c, style = Stroke(2.5.dp.toPx()))
-                    }
-                }
-            }
-
+            // 11. Фазовый резонанс волны
             UniqueMechanicType.M10_WAVE_PHASE_TUNE -> {
                 var phase by remember(id) { mutableFloatStateOf(0.18f) }
                 val matched = abs(phase - 0.65f) < 0.09f
@@ -704,7 +969,7 @@ fun RenderUniqueMechanicCanvas(
                     detectDragGestures { ch, _ ->
                         ch.consume()
                         phase = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        if (abs(phase - 0.65f) < 0.09f) deltaCb(0.055f * speed)
+                        if (abs(phase - 0.65f) < 0.09f) deltaCb(0.065f * speed)
                     }
                 }) {
                     val p1 = Path(); val p2 = Path()
@@ -719,6 +984,7 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
+            // 12. Векторный баланс гироскопа
             UniqueMechanicType.M11_GYRO_STABILIZER -> {
                 var dot by remember(id) { mutableStateOf(Offset(0.25f, 0.35f)) }
                 val centered = hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f
@@ -726,7 +992,7 @@ fun RenderUniqueMechanicCanvas(
                     detectDragGestures { ch, _ ->
                         ch.consume()
                         dot = Offset((ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0.1f, 0.9f), (ch.position.y / size.height.coerceAtLeast(1)).coerceIn(0.1f, 0.9f))
-                        if (hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f) deltaCb(0.055f * speed)
+                        if (hypot(dot.x - 0.5f, dot.y - 0.5f) < 0.16f) deltaCb(0.065f * speed)
                     }
                 }) {
                     drawCircle(Color(0xFF69F0AE).copy(alpha = 0.25f), 26.dp.toPx(), center)
@@ -735,280 +1001,87 @@ fun RenderUniqueMechanicCanvas(
                 }
             }
 
-            UniqueMechanicType.M12_GRID_MATRIX_FLIP -> {
-                val cells = remember(id) { mutableStateListOf(true, false, true, false, false, true) }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectTapGestures { tap ->
-                        val col = ((tap.x / size.width.coerceAtLeast(1)) * 3).toInt().coerceIn(0, 2)
-                        val row = ((tap.y / size.height.coerceAtLeast(1)) * 2).toInt().coerceIn(0, 1)
-                        val idx = row * 3 + col
-                        if (!cells[idx]) {
-                            cells[idx] = true
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            deltaCb(0.22f * speed)
-                            if (cells.all { it }) {
-                                cells.indices.forEach { cells[it] = it % 2 == 0 }
-                            }
-                        }
-                    }
-                }) {
-                    val cw = size.width / 3f; val ch = size.height / 2f
-                    cells.forEachIndexed { idx, active ->
-                        val r = idx / 3; val c = idx % 3
-                        drawRect(
-                            color = if (active) accent.copy(alpha = 0.45f) else Color(0xFF141E36).copy(alpha = 0.85f),
-                            topLeft = Offset(c * cw + 6.dp.toPx(), r * ch + 6.dp.toPx()),
-                            size = Size(cw - 12.dp.toPx(), ch - 12.dp.toPx())
-                        )
-                    }
-                }
-            }
-
-            UniqueMechanicType.M13_PENDULUM_TIMING -> {
+            // 13. Синхро-импульс маятника / перехват сигнала
+            UniqueMechanicType.M13_PENDULUM_TIMING,
+            UniqueMechanicType.M20_FREQUENCY_CATCH -> {
                 val pos by rememberInfiniteTransition(label = "pend").animateFloat(
                     initialValue = 0.12f, targetValue = 0.88f,
-                    animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
+                    animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p"
                 )
-                val hitZone = abs(pos - 0.5f) < 0.12f
+                val hitZone = abs(pos - 0.5f) < 0.13f
                 Canvas(canvasMod.pointerInput(id, speed) {
                     detectTapGestures {
-                        if (abs(pos - 0.5f) < 0.14f) {
+                        if (abs(pos - 0.5f) < 0.15f) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             deltaCb(0.28f * speed)
                         }
                     }
                 }) {
-                    drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.38f, 0f), Size(size.width * 0.24f, size.height))
+                    drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.37f, 0f), Size(size.width * 0.26f, size.height))
                     drawCircle(if (hitZone) Color(0xFF69F0AE) else secondary, 18.dp.toPx(), Offset(size.width * pos, center.y))
                 }
             }
 
-            UniqueMechanicType.M14_BEAM_REFLECTOR -> {
-                var rot by remember(id) { mutableIntStateOf(45) }
-                val ok = rot % 180 == 0
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectTapGestures {
-                        rot = (rot + 45) % 360
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        if (rot % 180 == 0) deltaCb(0.35f * speed) else deltaCb(0.08f * speed)
-                    }
-                }) {
-                    drawCircle(Color(0xFF69F0AE), 12.dp.toPx(), Offset(size.width * 0.85f, center.y))
-                    rotate(rot.toFloat()) {
-                        drawLine(if (ok) Color(0xFF69F0AE) else accent, Offset(size.width * 0.15f, center.y), Offset(size.width * 0.85f, center.y), 7.dp.toPx(), cap = StrokeCap.Round)
-                    }
-                }
-            }
-
-            UniqueMechanicType.M15_MICRO_SOLDER_DOTS -> {
-                val dots = remember(id) { listOf(Offset(0.22f, 0.4f), Offset(0.5f, 0.65f), Offset(0.78f, 0.38f)) }
-                var idx by remember(id) { mutableIntStateOf(0) }
-                var holdProg by remember(id) { mutableFloatStateOf(0f) }
-                var pressing by remember(id) { mutableStateOf(false) }
-                LaunchedEffect(id, pressing, speed) {
-                    while (pressing) {
-                        delay(28L)
-                        holdProg += 0.065f
-                        if (holdProg >= 1f) {
-                            holdProg = 0f; idx = (idx + 1) % dots.size
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.34f * speed)
-                        }
-                    }
-                }
-                Canvas(canvasMod.pointerInput(id) {
-                    detectTapGestures(onPress = { tap ->
-                        val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
-                        if (hypot(dots[idx].x - nx, dots[idx].y - ny) < 0.18f) {
-                            pressing = true; tryAwaitRelease(); pressing = false; holdProg = 0f
-                        }
-                    })
-                }) {
-                    dots.forEachIndexed { i, p ->
-                        val c = Offset(p.x * size.width, p.y * size.height)
-                        drawCircle(if (i == idx) secondary else accent.copy(alpha = 0.4f), if (i == idx) 18.dp.toPx() else 10.dp.toPx(), c)
-                    }
-                }
-            }
-
-            UniqueMechanicType.M16_MAGNETIC_SLIDER -> {
-                var sliderX by remember(id) { mutableFloatStateOf(0.15f) }
-                val inTarget = sliderX in 0.58f..0.82f
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures { ch, _ ->
-                        ch.consume()
-                        sliderX = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
-                        if (sliderX in 0.58f..0.82f) deltaCb(0.055f * speed)
-                    }
-                }) {
-                    drawRect(Color(0xFF69F0AE).copy(alpha = 0.3f), Offset(size.width * 0.58f, center.y - 16.dp.toPx()), Size(size.width * 0.24f, 32.dp.toPx()))
-                    drawLine(Color.White.copy(alpha = 0.3f), Offset(size.width * 0.08f, center.y), Offset(size.width * 0.92f, center.y), 6.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(if (inTarget) Color(0xFF69F0AE) else accent, 16.dp.toPx(), Offset(size.width * sliderX, center.y))
-                }
-            }
-
+            // 14. Триангуляция скрытого маяка
             UniqueMechanicType.M17_RADAR_PING_SWEEP -> {
-                var target by remember(id) { mutableStateOf(Offset(0.7f, 0.42f)) }
+                var target by remember(id) { mutableStateOf(Offset(0.72f, 0.42f)) }
                 var ping by remember(id) { mutableStateOf<Offset?>(null) }
+                var lastDist by remember(id) { mutableFloatStateOf(1f) }
                 Canvas(canvasMod.pointerInput(id, speed) {
                     detectTapGestures { tap ->
                         ping = tap
-                        val nx = tap.x / size.width.coerceAtLeast(1); val ny = tap.y / size.height.coerceAtLeast(1)
-                        if (hypot(target.x - nx, target.y - ny) < 0.18f) {
+                        val nx = tap.x / size.width.coerceAtLeast(1)
+                        val ny = tap.y / size.height.coerceAtLeast(1)
+                        val d = hypot(target.x - nx, target.y - ny)
+                        lastDist = d
+                        if (d < 0.18f) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.35f * speed)
+                            deltaCb(0.36f * speed)
                             val r = Random(System.nanoTime())
-                            target = Offset(0.2f + r.nextFloat() * 0.6f, 0.25f + r.nextFloat() * 0.5f)
+                            target = Offset(0.2f + r.nextFloat() * 0.6f, 0.22f + r.nextFloat() * 0.56f)
                         }
                     }
                 }) {
                     drawCircle(accent.copy(alpha = 0.28f), size.minDimension * 0.42f, center, style = Stroke(2.dp.toPx()))
-                    drawCircle(secondary, 13.dp.toPx(), Offset(target.x * size.width, target.y * size.height))
-                    ping?.let { drawCircle(Color.White.copy(alpha = 0.6f), 22.dp.toPx(), it, style = Stroke(2.dp.toPx())) }
-                }
-            }
-
-            UniqueMechanicType.M18_PRESSURE_VALVE_TURN -> {
-                var wheelAngle by remember(id) { mutableFloatStateOf(0f) }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures { ch, d ->
-                        ch.consume()
-                        val dist = hypot(d.x, d.y)
-                        if (dist > 2f) {
-                            wheelAngle = (wheelAngle + dist * 0.8f) % 360f
-                            deltaCb((dist / 1200f) * speed)
-                        }
-                    }
-                }) {
-                    val r = size.minDimension * 0.36f
-                    drawCircle(accent, r, center, style = Stroke(8.dp.toPx()))
-                    rotate(wheelAngle) {
-                        drawLine(secondary, Offset(center.x - r, center.y), Offset(center.x + r, center.y), 6.dp.toPx())
-                        drawLine(secondary, Offset(center.x, center.y - r), Offset(center.x, center.y + r), 6.dp.toPx())
+                    ping?.let { p ->
+                        val ringCol = if (lastDist < 0.28f) Color(0xFF69F0AE) else if (lastDist < 0.5f) Color(0xFFFFD54F) else Color(0xFFFF5252)
+                        drawCircle(ringCol.copy(alpha = 0.75f), (1f - lastDist.coerceIn(0f, 0.8f)) * 42.dp.toPx(), p, style = Stroke(3.dp.toPx()))
                     }
                 }
             }
 
-            UniqueMechanicType.M19_SHIELD_HEX_PATCH -> {
-                val hexes = remember(id) {
-                    mutableStateListOf(Offset(0.25f, 0.35f), Offset(0.5f, 0.35f), Offset(0.75f, 0.35f), Offset(0.37f, 0.68f), Offset(0.63f, 0.68f))
-                }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures { ch, _ ->
-                        ch.consume()
-                        val nx = ch.position.x / size.width.coerceAtLeast(1); val ny = ch.position.y / size.height.coerceAtLeast(1)
-                        val idx = hexes.indexOfFirst { hypot(it.x - nx, it.y - ny) < 0.15f }
-                        if (idx >= 0) {
-                            hexes.removeAt(idx)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            deltaCb(0.22f * speed)
-                            if (hexes.isEmpty()) hexes.addAll(listOf(Offset(0.25f, 0.35f), Offset(0.5f, 0.35f), Offset(0.75f, 0.35f), Offset(0.37f, 0.68f), Offset(0.63f, 0.68f)))
-                        }
-                    }
-                }) {
-                    hexes.forEach { p ->
-                        drawCircle(secondary.copy(alpha = 0.78f), 18.dp.toPx(), Offset(p.x * size.width, p.y * size.height))
-                    }
-                }
-            }
-
-            UniqueMechanicType.M20_FREQUENCY_CATCH -> {
-                val fallY by rememberInfiniteTransition(label = "drop").animateFloat(
-                    initialValue = 0.1f, targetValue = 0.92f,
-                    animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "y"
-                )
-                val inCatch = fallY in 0.65f..0.88f
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectTapGestures {
-                        if (fallY in 0.62f..0.90f) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.28f * speed)
-                        }
-                    }
-                }) {
-                    drawCircle(Color(0xFF69F0AE), 24.dp.toPx(), Offset(center.x, size.height * 0.76f), style = Stroke(3.dp.toPx()))
-                    drawCircle(if (inCatch) Color(0xFF69F0AE) else secondary, 13.dp.toPx(), Offset(center.x, size.height * fallY))
-                }
-            }
-
-            UniqueMechanicType.M21_CRYO_LASER_TRACE -> {
-                val arcPts = remember(id) { (0..5).map { i -> Offset(0.15f + i * 0.14f, 0.72f - sin((i / 5.0) * PI).toFloat() * 0.45f) } }
-                var cur by remember(id) { mutableIntStateOf(0) }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures { ch, _ ->
-                        ch.consume()
-                        val nx = ch.position.x / size.width.coerceAtLeast(1); val ny = ch.position.y / size.height.coerceAtLeast(1)
-                        if (hypot(arcPts[cur].x - nx, arcPts[cur].y - ny) < 0.15f) {
-                            cur = (cur + 1) % arcPts.size
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            deltaCb(0.18f * speed)
-                        }
-                    }
-                }) {
-                    arcPts.forEachIndexed { i, p ->
-                        val c = Offset(p.x * size.width, p.y * size.height)
-                        drawCircle(if (i == cur) Color.White else if (i < cur) accent else secondary.copy(alpha = 0.5f), if (i == cur) 13.dp.toPx() else 8.dp.toPx(), c)
-                    }
-                }
-            }
-
-            UniqueMechanicType.M22_CORE_COOLANT_PUMP -> {
-                var level by remember(id) { mutableFloatStateOf(0.2f) }
-                LaunchedEffect(id) {
-                    while (true) { delay(50L); level = (level - 0.015f).coerceAtLeast(0.05f) }
-                }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectTapGestures {
-                        level = (level + 0.18f).coerceAtMost(1f)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        deltaCb(0.15f * speed)
-                    }
-                }) {
-                    val barW = 54.dp.toPx()
-                    drawRect(Color(0xFF152038), Offset(center.x - barW / 2f, 14.dp.toPx()), Size(barW, size.height - 28.dp.toPx()))
-                    val fillH = (size.height - 28.dp.toPx()) * level
-                    drawRect(accent, Offset(center.x - barW / 2f, size.height - 14.dp.toPx() - fillH), Size(barW, fillH))
-                }
-            }
-
+            // 15. Логика магнитной полярности
             UniqueMechanicType.M23_POLARITY_MATCH -> {
-                var expectRight by remember(id) { mutableStateOf(true) }
-                Canvas(canvasMod.pointerInput(id, speed) {
-                    detectDragGestures { ch, d ->
-                        ch.consume()
-                        if ((expectRight && d.x > 28f) || (!expectRight && d.x < -28f)) {
-                            expectRight = !expectRight
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.26f * speed)
-                        }
-                    }
-                }) {
-                    val dir = if (expectRight) 1f else -1f
-                    drawLine(secondary, Offset(center.x - 45.dp.toPx() * dir, center.y), Offset(center.x + 45.dp.toPx() * dir, center.y), 8.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(accent, 14.dp.toPx(), Offset(center.x + 45.dp.toPx() * dir, center.y))
-                }
-            }
-
-            UniqueMechanicType.M24_HARMONIC_CHORD -> {
-                val doneBars = remember(id) { mutableStateListOf(false, false, false, false) }
+                val poles = remember(id) { mutableStateListOf(true, false, true, false) }
                 Canvas(canvasMod.pointerInput(id, speed) {
                     detectTapGestures { tap ->
                         val idx = ((tap.x / size.width.coerceAtLeast(1)) * 4).toInt().coerceIn(0, 3)
-                        if (!doneBars[idx]) {
-                            doneBars[idx] = true
+                        poles[idx] = !poles[idx]
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (poles.all { it }) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            deltaCb(0.26f * speed)
-                            if (doneBars.all { it }) doneBars.indices.forEach { doneBars[it] = false }
+                            deltaCb(0.55f * speed)
+                            poles[0] = false; poles[2] = false
+                        } else {
+                            deltaCb(0.05f * speed)
                         }
                     }
                 }) {
                     val w = size.width / 4f
-                    doneBars.forEachIndexed { idx, ok ->
-                        drawRect(
-                            color = if (ok) Color(0xFF69F0AE) else accent.copy(alpha = 0.35f),
-                            topLeft = Offset(idx * w + 10.dp.toPx(), 18.dp.toPx()),
-                            size = Size(w - 20.dp.toPx(), size.height - 36.dp.toPx())
+                    poles.forEachIndexed { idx, plus ->
+                        val pad = 8.dp.toPx()
+                        drawRoundRect(
+                            color = if (plus) Color(0xFF69F0AE).copy(alpha = 0.45f) else Color(0xFFFF5252).copy(alpha = 0.35f),
+                            topLeft = Offset(idx * w + pad, 20.dp.toPx()),
+                            size = Size(w - pad * 2, size.height - 40.dp.toPx()),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
                         )
+                        val cx = idx * w + w / 2f
+                        val cy = center.y
+                        drawLine(Color.White, Offset(cx - 10.dp.toPx(), cy), Offset(cx + 10.dp.toPx(), cy), 3.dp.toPx())
+                        if (plus) {
+                            drawLine(Color.White, Offset(cx, cy - 10.dp.toPx()), Offset(cx, cy + 10.dp.toPx()), 3.dp.toPx())
+                        }
                     }
                 }
             }
